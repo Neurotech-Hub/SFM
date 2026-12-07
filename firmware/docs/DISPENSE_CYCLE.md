@@ -126,7 +126,7 @@ keep stepping into a second pellet. Once the debounced pellet sensor asserts, a 
 begins. The pellet must keep the beam broken for that whole window to count: a fragment tumbling past clears
 the beam early, and the wheel simply resumes the run-pause pattern within the same budget. Once the window
 elapses the node reports `OnPlate` and begins the raise in the same tick. If no pellet is confirmed within
-`kDefaultFeedTimeoutMs` — an empty hopper or a wheel jam — the node faults with `FeedTimeout` (refill the hopper).
+`kDefaultFeedTimeoutMs` (60 s) — an empty hopper or a wheel jam — the node faults with `FeedTimeout` (refill the hopper).
 
 **Raising.** M2 lifts the plate by `kDefaultRaiseSteps` from the latched drop position, and from nowhere
 else. If that position is not known the cycle faults `ActuatorTimeout` and the next dispense re-homes.
@@ -148,9 +148,13 @@ Two checks run during travel: the load position sensor must clear within `kLoadC
   it. The plate finishes the raise, then the node emits `Loaded` and `PelletTaken` (dome-open context)
   and returns to `Idle`. It does not emit a second `Loaded`.
 
-Leaving `DomeHold` on a fed cycle: if the pellet sensor is asserted, raise. If it is clear and fewer than
-`kMaxPelletReloads` (3) reloads have been used, emit `PelletReload` and run `Loading` again. The next
-confirmed pellet raises. The fourth miss faults `PelletLost`. A no-feed cycle always raises when the
+Leaving `DomeHold` on a fed cycle: if the pellet sensor is asserted, raise. If it is clear, wait
+`kPelletReloadRecheckMs` (1 s) with both motors off before deciding the pellet is gone. The beam blocking
+during that second raises the pellet already on the plate; the wheel does not turn. The wait restarts if
+the dome opens. When it elapses still clear, and fewer than `kMaxPelletReloads` (3) reloads have been
+used, emit `PelletReload` and run `Loading` again. The base station logs that reload as a warning — a
+pellet missing after a retract is not a normal delivery. The next confirmed pellet raises. The fourth
+miss faults `PelletLost`. A no-feed cycle always raises when the
 dome has settled; it does not wait for another peer `Raising`, because that trigger was already latched.
 If the raise travel itself exceeds `kDefaultRaiseTimeoutMs`, the fault is `ActuatorTimeout`.
 

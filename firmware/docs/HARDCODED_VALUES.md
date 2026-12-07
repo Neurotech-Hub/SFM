@@ -28,6 +28,7 @@ These are the ones called out most often during bring-up.
 | **500 ms**    | `kPelletLostMs`         | `DispenserService.h` | Pellet sensor clear this long during the raise → retract and reload, or an early take once the raise is 80% done and the dome is open |
 | **80%**       | `kRaiseCommitPct`       | `DispenserService.h` | Below this fraction of the raise, a dome opening or a lost pellet retracts the plate. At or above it, a lost pellet with the dome open counts as a take |
 | **500 ms**    | `kDomeCloseSettleMs`    | `DispenserService.h` | Dome must stay closed this long before a raise starts or resumes |
+| **1 s**       | `kPelletReloadRecheckMs`| `DispenserService.h` | After a retract, motors stay off this long before a reload. If the pellet beam blocks again, raise instead of turning the wheel |
 | **3**         | `kMaxPelletReloads`     | `DispenserService.h` | Automatic reloads in one dispense. The next miss faults `PelletLost` |
 | **350 steps** | `kDefaultGrabSteps`     | `DispenserService.h` | M2 continues **down past the raw PG2 break** by this much before M1 turns. The debounced sensor is not the datum — the edge is latched the instant the beam breaks, and the 100 ms debounce only confirms it |
 | **1650 steps**| `kDefaultRaiseSteps`    | `DispenserService.h` | M2 raise travel **from the drop position** (raw PG2 break minus `kDefaultGrabSteps`). Bench default for 28BYJ-48. Measure it with `ActuatorCalTest` from that drop position |
@@ -59,9 +60,10 @@ drop height. Changing `kDefaultGrabSteps` moves the raise datum with it, so re-c
 | 1650 steps  | `kDefaultRaiseSteps`     | M2 up travel from the pellet-drop position |
 | 80%         | `kRaiseCommitPct`        | Raise fraction below which a dome open or pellet loss retracts |
 | 500 ms      | `kDomeCloseSettleMs`     | Dome-closed settle before a raise starts or resumes |
+| 1 s         | `kPelletReloadRecheckMs` | After a retract, wait with motors off before reloading. Beam blocked again → raise |
 | 3           | `kMaxPelletReloads`      | Reloads per dispense before Fault/`PelletLost` |
 | 8 s         | `kDefaultLowerTimeoutMs` | M2 seek-away / approach / grab-descent timeout (re-armed per sub-phase) |
-| 30 s        | `kDefaultFeedTimeoutMs`  | M1 pellet load timeout |
+| 60 s        | `kDefaultFeedTimeoutMs`  | M1 pellet load timeout |
 | 8 s         | `kDefaultRaiseTimeoutMs` | M2 raise phase timeout                    |
 
 
@@ -94,6 +96,7 @@ Same header; **not** runtime-configurable via CAN today.
 | 1 s    | `kPelletTakenConfirmMs` | Pellet sensor clear while `Loaded` → `PelletTaken`, cycle completes |
 | 500 ms | `kPelletReturnConfirmMs`| Pellet back in the beam after a take, plate up → `PelletReturned`, `Loaded` |
 | 500 ms | `kPelletLostMs`         | Pellet sensor clear during the raise → retract and reload, or an early take |
+| 1 s    | `kPelletReloadRecheckMs`| After a retract, wait before reloading. Beam blocked again → raise instead |
 | 5 s    | `kLoadClearOnRaiseMs`   | Load position sensor still blocked after raise start → Jam           |
 | 30 s   | `kDomeOpenWarnMs`       | Dome held open → `DomeOpenWarning`                                   |
 

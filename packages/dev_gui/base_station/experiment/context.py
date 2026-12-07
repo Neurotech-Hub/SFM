@@ -15,7 +15,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Optional, Sequence, TypeVar, Union
 
-from ..protocol import CanCmd, CanEvent, build_event_frame, build_setconfig_heartbeat
+from ..protocol import (
+    CanCmd,
+    CanEvent,
+    ServiceStatus,
+    build_event_frame,
+    build_setconfig_heartbeat,
+)
 from .events import EventKind, NodeEvent
 from .script import _as_node_tuple, _Await, _AwaitKind, _node_suffix, _resolve_event_kind, _until_label
 
@@ -93,6 +99,9 @@ class _NodeView:
     # template is still waiting on something else (e.g. the other arm's raise)
     # is not lost — see pellet_taken().
     taken: bool = False
+    # Last fault reported by this node. None until a FAULT event arrives.
+    # FeedTimeout retry reads this; a bare fault with no code does not retry.
+    fault_code: Optional[ServiceStatus] = None
 
 
 @dataclass
@@ -420,6 +429,10 @@ class ExperimentControl:
     def is_halted(self, node_id: int) -> bool:
         return node_id in self._halted
 
+    def fault_code(self, node_id: int) -> Optional[ServiceStatus]:
+        """Last fault code observed for ``node_id``, or None if it has not faulted."""
+        return self._view(node_id).fault_code
+
     @property
     def halted_nodes(self) -> List[int]:
         return sorted(self._halted)
@@ -685,6 +698,8 @@ class ExperimentControl:
             # event is coming for this cycle, so clear `dispensing` here too
             # (not just presented_*) or the node would stay veto-locked out
             # of every future dispense() call forever.
+            if ev.kind is EventKind.FAULT:
+                view.fault_code = ev.data.get("fault_code")
             view.presented_pellet = view.presented_empty = False
             view.dispensing = False
         elif ev.kind in (EventKind.NODE_ONLINE, EventKind.HEARTBEAT):

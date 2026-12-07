@@ -5,8 +5,9 @@ from __future__ import annotations
 import pytest
 
 from base_station.experiment import EventKind, ExperimentControl, NodeEvent
+from base_station.experiment.kit import PRESENTATION_TIMEOUT_S
 from base_station.experiment.templates.two_armed_bandit import build as build_bandit
-from base_station.protocol import CanCmd
+from base_station.protocol import CanCmd, ServiceStatus
 
 
 def _dispense_cmds(runner):
@@ -239,7 +240,7 @@ def test_arm_ready_timeout_marks_trial_invalid() -> None:
     # arrives (simulates a dropped command).
     runner.inject(NodeEvent(EventKind.LOADED, node_id=1, timestamp=1.0))
 
-    runner.step(now=1.0 + 90.0 + 1.0)  # past the internal _ARM_READY_TIMEOUT_S
+    runner.step(now=1.0 + PRESENTATION_TIMEOUT_S + 1.0)  # past the presentation gate
     invalid = [e for e in runner.ctx.log_entries if e.name == "bandit_trial_invalid"]
     assert len(invalid) == 1
     assert invalid[0].fields.get("invalid_reason") == "arm_never_presented"
@@ -553,3 +554,112 @@ def test_session_start_requests_status_and_logs_macs() -> None:
     start = next(e for e in runner.ctx.log_entries if e.name == "session_start")
     assert start.fields["macs"] == {"1": "AA:BB:CC:00:00:01", "2": "unknown"}
     assert (0, CanCmd.ReqStatus, b"") in runner.ctx.commands_sent
+
+
+def _feed_timeout(node_id: int, ts: float) -> NodeEvent:
+    return NodeEvent(
+        EventKind.FAULT, node_id=node_id, timestamp=ts,
+        data={"fault_code": ServiceStatus.FeedTimeout},
+    )
+
+
+def test_feed_timeout_retries_the_dispense_once() -> None:
+    """The first FeedTimeout recovers the fed arm and commands the trial again."""
+    exp = build_bandit(nodes=[1, 2], p_high=1.0, block_size=50, seed=1)
+    runner = exp.make_runner()
+    runner.start(now=0.0)
+    _bring_online(runner, [1, 2])
+
+    runner.inject(_feed_timeout(1, 1.0))
+
+    assert runner.ctx.trial == 1
+    assert not runner.ctx.is_halted(1)
+    assert [e for e in runner.ctx.log_entries if e.name == "paused_for_fault"] == []
+    retries = [e for e in runner.ctx.log_entries if e.name == "feed_timeout_retry"]
+    assert len(retries) == 1
+    assert retries[0].node_id == 1
+    assert retries[0].fields.get("warning") == 1
+    assert retries[0].fields.get("attempt") == 1
+    assert len(_dispense_cmds(runner)) == 2
+    assert len(_no_feed_cmds(runner)) == 2
+    assert (1, CanCmd.Recover, b"") in runner.ctx.commands_sent
+
+
+def test_second_feed_timeout_pauses_without_another_dispense() -> None:
+    exp = build_bandit(nodes=[1, 2], p_high=1.0, block_size=50, seed=1)
+    runner = exp.make_runner()
+    runner.start(now=0.0)
+    _bring_online(runner, [1, 2])
+
+    runner.inject(_feed_timeout(1, 1.0))
+    assert len(_dispense_cmds(runner)) == 2
+
+    runner.inject(_feed_timeout(1, 2.0))
+
+    paused = [e for e in runner.ctx.log_entries if e.name == "paused_for_fault"]
+    assert len(paused) == 1
+    assert paused[0].fields.get("nodes") == [1]
+    assert runner.ctx.is_halted(1)
+    assert len(_dispense_cmds(runner)) == 2
+    assert len([e for e in runner.ctx.log_entries if e.name == "feed_timeout_retry"]) == 1
+
+
+def test_later_trial_feed_timeout_retries_again() -> None:
+    """The one retry belongs to the dispense, not the whole session."""
+    exp = build_bandit(
+        nodes=[1, 2], p_high=1.0, block_size=50,
+        next_trial_wait="fixed_delay", fixed_delay_s=0.1, seed=1,
+    )
+    runner = exp.make_runner()
+    runner.start(now=0.0)
+    _bring_online(runner, [1, 2])
+
+    runner.inject(_feed_timeout(1, 1.0))
+    _present_both_arms(runner, fed=1, empty=2, ts=2.0)
+    runner.inject(NodeEvent(EventKind.PELLET_TAKEN, node_id=1, timestamp=3.0))
+    runner.step(now=3.2)
+    assert runner.ctx.trial == 2
+    assert len(_dispense_cmds(runner)) == 3
+
+    runner.inject(_feed_timeout(1, 4.0))
+    assert not runner.ctx.is_halted(1)
+    assert [e for e in runner.ctx.log_entries if e.name == "paused_for_fault"] == []
+    assert len(_dispense_cmds(runner)) == 4
+    assert len([e for e in runner.ctx.log_entries if e.name == "feed_timeout_retry"]) == 2
+
+
+def test_jam_does_not_auto_recover() -> None:
+    exp = build_bandit(nodes=[1, 2], p_high=1.0, block_size=50, seed=1)
+    runner = exp.make_runner()
+    runner.start(now=0.0)
+    _bring_online(runner, [1, 2])
+
+    runner.inject(NodeEvent(
+        EventKind.FAULT, node_id=1, timestamp=1.0,
+        data={"fault_code": ServiceStatus.Jam},
+    ))
+
+    paused = [e for e in runner.ctx.log_entries if e.name == "paused_for_fault"]
+    assert len(paused) == 1
+    assert len(_dispense_cmds(runner)) == 1
+    assert (1, CanCmd.Recover, b"") not in runner.ctx.commands_sent
+
+
+def test_pellet_reload_after_retract_is_a_warning() -> None:
+    exp = build_bandit(nodes=[1, 2], p_high=1.0, block_size=50, seed=1)
+    runner = exp.make_runner()
+    runner.start(now=0.0)
+    _bring_online(runner, [1, 2])
+
+    runner.inject(NodeEvent(
+        EventKind.PELLET_RELOAD, node_id=1, timestamp=1.0,
+        data={"reason": "MissingAfterRetract", "attempt": 1},
+    ))
+
+    rows = [e for e in runner.ctx.log_entries if e.name == "pellet_reload_after_retract"]
+    assert len(rows) == 1
+    assert rows[0].node_id == 1
+    assert rows[0].fields.get("warning") == 1
+    assert rows[0].fields.get("reason") == "MissingAfterRetract"
+    assert rows[0].fields.get("attempt") == 1
+    assert [e for e in runner.ctx.log_entries if e.name == "paused_for_fault"] == []
