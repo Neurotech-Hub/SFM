@@ -663,3 +663,4 @@ def test_pellet_reload_after_retract_is_a_warning() -> None:
     assert rows[0].fields.get("reason") == "MissingAfterRetract"
     assert rows[0].fields.get("attempt") == 1
     assert [e for e in runner.ctx.log_entries if e.name == "paused_for_fault"] == []
+

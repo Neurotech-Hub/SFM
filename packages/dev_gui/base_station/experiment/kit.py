@@ -41,6 +41,7 @@ class CycleResult:
     ok: bool = False
     faulted: bool = False
     faulted_node: int = 0
+    recovered: bool = False  # aborted by an operator Recover, not a fault
     invalid: bool = False
     invalid_reason: str = ""
     taken_node: int = 0
@@ -556,6 +557,7 @@ def synchronized_cycle(
             node=commanded,
             timeout=timeout,
             label="arms_presented",
+            abort_on_recover=True,
         )
         if ready.faulted or ready.timed_out:
             # A no-feed node holds at the drop position until a peer raises, with no
@@ -572,7 +574,13 @@ def synchronized_cycle(
             _recover_unpresented(control, commanded)
         if ready.faulted:
             code = control.fault_code(ready.faulted_node)
-            if not feed_timeout_retried and code == ServiceStatus.FeedTimeout:
+            # An operator Recover aborts this wait with recovered set. That is
+            # not a FeedTimeout, even if the node faulted with one earlier.
+            if (
+                not ready.recovered
+                and not feed_timeout_retried
+                and code == ServiceStatus.FeedTimeout
+            ):
                 feed_timeout_retried = True
                 control.log(
                     "feed_timeout_retry",
@@ -585,6 +593,7 @@ def synchronized_cycle(
                 control.recover_node(ready.faulted_node)
                 continue
             result.faulted = True
+            result.recovered = ready.recovered
             result.faulted_node = ready.faulted_node
             return result
         break
@@ -626,6 +635,7 @@ def synchronized_cycle(
     r = yield control.wait_for("pellet_taken", node=watch)
     if r.faulted:
         result.faulted = True
+        result.recovered = r.recovered
         result.faulted_node = r.faulted_node
         return result
     result.taken_node = r.event.node_id if r.event else 0

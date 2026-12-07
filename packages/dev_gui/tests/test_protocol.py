@@ -650,3 +650,4 @@ class TestPresenceDriftProtocol:
         settings = DevSettings(path)
         assert settings.presence_factor == DEFAULT_PRESENCE_FACTOR
         assert settings.presence_factor == 1.0
+
