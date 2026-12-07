@@ -246,9 +246,16 @@ The number lives in two places that must stay identical. `packages/dev_gui/tests
 | `firmware/src/SFMVersion.h` | `kFirmwareVersionMajor` / `Minor` / `Patch` and `kFirmwareVersionStr` |
 | `firmware/library.properties` | `version=` |
 
-Use the **minor** number for a behaviour or protocol change, and the **patch** number for a fix that does not change the wire format. Current release: **1.7.1**.
+Use the **minor** number for a behaviour or protocol change, and the **patch** number for a fix that does not change the wire format. Current release: **1.7.2**.
 
 When you bump the version, add a subsection here for the new number. The base station only records the number; this list is what that number means.
+
+### 1.7.2
+
+Reload and feed-timeout behaviour only. Wire format unchanged. Flash the nodes; the base station from the same tree also retries `FeedTimeout` once and logs a reload-after-retract warning.
+
+- **Reload recheck.** After a retract, if the pellet beam is clear, wait `kPelletReloadRecheckMs` (1 s) with motors off before starting M1. Beam blocked again → raise. Still clear → `PelletReload` as before.
+- **Feed timeout 60 s** (was 30 s). Same `FeedTimeout` code and message.
 
 ### 1.7.1
 
