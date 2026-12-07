@@ -30,7 +30,7 @@ constexpr long     kDefaultSeekAwaySteps   = 800;    // M2 up cap to clear load 
 constexpr long     kDefaultGrabSteps       = 350;    // M2 down past load sensor to drop position
 constexpr long     kDefaultRaiseSteps      = 1650;   // M2 up travel from the drop position
 constexpr uint32_t kDefaultLowerTimeoutMs  = 8000;   // M2 lower / seek-away
-constexpr uint32_t kDefaultFeedTimeoutMs   = 30000;  // M1 pellet load (30 s)
+constexpr uint32_t kDefaultFeedTimeoutMs   = 60000;  // M1 pellet load (60 s)
 constexpr uint32_t kDefaultRaiseTimeoutMs  = 8000;   // M2 raise (step target)
 
 // Delivery / jam / warning timers
@@ -49,6 +49,11 @@ constexpr uint32_t kDomeOpenWarnMs         = 30000;  // dome open → DomeOpenWa
 constexpr uint32_t kRaiseCommitPct         = 80;
 // Dome must stay closed this long before a raise starts or resumes.
 constexpr uint32_t kDomeCloseSettleMs      = 500;
+// After a retract, the plate is home and the beam may still be clear because
+// the pellet was nudged aside. Wait this long, motors off, and raise instead
+// of reloading if the beam blocks again. A reload that still has to run is
+// abnormal — the base station logs a warning when PelletReload follows.
+constexpr uint32_t kPelletReloadRecheckMs  = 1000;
 // Automatic reloads of one dispense before Fault/PelletLost.
 constexpr uint8_t  kMaxPelletReloads       = 3;
 
@@ -183,6 +188,10 @@ private:
     bool     retractRelatch_; // retract started above the sensor; re-home on the way down
     bool     earlyTaken_;    // pellet taken at/after the commit point; finish the raise
     bool     pelletLostDuringRaise_;
+    // Armed only while DomeHold is waiting to see whether a pellet rolls
+    // back onto the plate before a reload feed starts.
+    bool     reloadRecheckArmed_;
+    uint32_t reloadRecheckStartMs_;
     uint8_t  reloadCount_;
     uint8_t  lastReloadReason_;
     uint8_t  lastReloadAttempt_;

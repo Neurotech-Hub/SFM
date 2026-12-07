@@ -45,6 +45,8 @@ DispenserService::DispenserService()
       retractRelatch_(false),
       earlyTaken_(false),
       pelletLostDuringRaise_(false),
+      reloadRecheckArmed_(false),
+      reloadRecheckStartMs_(0),
       reloadCount_(0),
       lastReloadReason_(0),
       lastReloadAttempt_(0),
@@ -300,9 +302,19 @@ void DispenserService::update() {
         case DispenseState::DomeHold:
             // Motors are already off. No timeout: a dome left open keeps
             // reporting DomeOpenWarning and the plate stays down.
-            if (domeSettled()) {
-                beginRaiseOrReload();
+            //
+            // A reload recheck (see beginRaiseOrReload) waits out here too.
+            // Opening the dome cancels it; the settle below starts it over.
+            if (!domeSettled()) {
+                reloadRecheckArmed_ = false;
+                break;
             }
+            if (reloadRecheckArmed_ &&
+                !noFeed_ && !pg1State_ &&
+                (millis() - reloadRecheckStartMs_) < kPelletReloadRecheckMs) {
+                break;
+            }
+            beginRaiseOrReload();
             break;
 
         case DispenseState::Retracting:
@@ -492,6 +504,7 @@ bool DispenserService::dispense() {
     skipFeed_ = false;
     peerRaiseSeen_ = false;
     reloadCount_ = 0;
+    reloadRecheckArmed_ = false;
     pelletLostDuringRaise_ = false;
     earlyTaken_ = false;
     edgeLatched_ = false;
@@ -522,6 +535,7 @@ bool DispenserService::dispenseNoFeed() {
     // cycle can never short-circuit this one's hold.
     peerRaiseSeen_ = false;
     reloadCount_ = 0;
+    reloadRecheckArmed_ = false;
     pelletLostDuringRaise_ = false;
     earlyTaken_ = false;
     edgeLatched_ = false;
@@ -590,6 +604,7 @@ void DispenserService::recover() {
     peerRaiseSeen_ = false;
     earlyTaken_ = false;
     pelletLostDuringRaise_ = false;
+    reloadRecheckArmed_ = false;
     reloadCount_ = 0;
     takeMayReturn_ = false;
     pelletReturned_ = false;
@@ -697,10 +712,22 @@ void DispenserService::requestRaise() {
 void DispenserService::beginRaiseOrReload() {
     // Dome is closed and has stayed closed for kDomeCloseSettleMs.
     if (noFeed_ || pg1State_) {
+        reloadRecheckArmed_ = false;
         startRaise();
         setState(DispenseState::Raising);
         return;
     }
+    // Pellet is missing after a retract. Give it a moment to roll back into
+    // the beam before turning the wheel. The wait lives in DomeHold; this
+    // call only arms it. The next call, once the window has elapsed, reloads.
+    if (!reloadRecheckArmed_) {
+        reloadRecheckArmed_ = true;
+        reloadRecheckStartMs_ = millis();
+        haltMotors();
+        setState(DispenseState::DomeHold);
+        return;
+    }
+    reloadRecheckArmed_ = false;
     if (reloadCount_ < kMaxPelletReloads) {
         reloadCount_++;
         lastReloadReason_ = pelletLostDuringRaise_
@@ -915,6 +942,7 @@ void DispenserService::faultNow(ServiceStatus code) {
     skipFeed_ = false;
     earlyTaken_ = false;
     pelletLostDuringRaise_ = false;
+    reloadRecheckArmed_ = false;
     pelletSeenSinceMs_ = 0;
     takeMayReturn_ = false;
     pelletReturned_ = false;

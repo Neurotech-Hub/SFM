@@ -34,7 +34,7 @@
 //   LED 9  = dome open
 //
 // Defaults match the previous bench test: speed=300, grab=280, raise=1480,
-// seek-away=800, lower budget=3072, feed timeout=30 s.
+// seek-away=800, lower budget=3072, feed timeout=60 s.
 // raiseSteps is measured from the pellet-drop position (kGrabSteps below the
 // load sensor), not from the load sensor itself.
 
@@ -45,7 +45,7 @@ static constexpr long     kLowerSteps    = 3072;
 static constexpr long     kSeekAwaySteps = 800;
 static constexpr long     kGrabSteps     = 280;
 static constexpr long     kRaiseSteps    = 1480;
-static constexpr uint32_t kFeedTimeoutMs = 30000;
+static constexpr uint32_t kFeedTimeoutMs = 60000;
 static constexpr uint32_t kDefaultRunMin = 500;
 static constexpr uint32_t kDefaultGapMin = 5;
 static constexpr uint32_t kMaxMinutes    = 10080; // 7 days

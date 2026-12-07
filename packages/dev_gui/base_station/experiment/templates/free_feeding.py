@@ -7,9 +7,10 @@ Behavior:
      ``presence_clear``) then re-dispense that node. If the pellet beam is
      still broken, keep polling until it clears instead of dropping the
      reload (a fragment in the beam must not leave the node Idle).
-  3. On Fault (jam / timeout / pellet lost), only that node is halted.
+  3. On Fault (jam / pellet lost), only that node is halted.
      Its reload is cancelled and it waits for an operator **Recover**,
-     which re-dispenses it. Every other node keeps reloading.
+     which re-dispenses it. ``FeedTimeout`` is retried once first; a second
+     one halts like the others. Every other node keeps reloading.
   4. End after ``duration`` and/or when total `Loaded` milestones reaches
      ``max_pellets``.
 
@@ -31,6 +32,7 @@ from __future__ import annotations
 from typing import Optional, Sequence
 
 from .. import kit
+from ...protocol import ServiceStatus
 from ..runner import Experiment
 
 
@@ -70,6 +72,10 @@ def build(
         End when this many pellets reach `Loaded` (None = no cap).
     """
     exp = kit.session(name, nodes, hours=hours, minutes=minutes, seconds=seconds, max_pellets=max_pellets)
+    kit.log_pellet_reloads(exp)
+    # Nodes whose current FeedTimeout was already retried. Cleared on a
+    # successful take or an operator recover, so a later timeout can retry once.
+    feed_timeout_retried: set = set()
     advance, delay_s = kit.resolve_advance(
         next_trial_wait=next_trial_wait,
         fixed_delay_s=fixed_delay_s, reload_delay_s=reload_delay_s,
@@ -120,6 +126,7 @@ def build(
         if control.stop_requested:
             return
         node_id = event.node_id
+        feed_timeout_retried.discard(node_id)
         control.incr("pellets_taken")
 
         def _do_reload():
@@ -135,17 +142,27 @@ def build(
     @exp.on_fault
     def _fault(control, event):
         """
-        Jam/timeout/pellet-lost on a node = no pellet delivered. The runner
-        has already halted just this node (cancels its reload, makes its
-        dispenses no-ops). Other nodes keep reloading; we only log here.
+        Jam/pellet-lost on a node = no pellet delivered. The runner has
+        already halted just this node (cancels its reload, makes its
+        dispenses no-ops). Other nodes keep reloading.
+
+        FeedTimeout retries once: Recover and dispense again. The second
+        timeout leaves the node halted for an operator.
         """
         fault_code = event.data.get("fault_code")
         control.log("fault", node=event.node_id, fault_code=fault_code)
+        node_id = event.node_id
+        if fault_code == ServiceStatus.FeedTimeout and node_id not in feed_timeout_retried:
+            feed_timeout_retried.add(node_id)
+            control.log("feed_timeout_retry", node=node_id, warning=1, attempt=1)
+            control.recover_node(node_id)
+            _dispense_when_clear(control, node_id, reload=False)
 
     @exp.on_recover
     def _recovered(control, event):
         """Operator cleared this node's fault — re-dispense it. Another
         node still halted does not block this one."""
+        feed_timeout_retried.discard(event.node_id)
         control.log("recovered", node=event.node_id)
         _dispense_when_clear(control, event.node_id, reload=False)
 

@@ -47,7 +47,9 @@ fed cycle, not its exact sound.
 Fault handling: if EITHER arm faults, the whole session pauses — neither arm
 dispenses — until an operator recovers the faulted node. A healthy arm never
 runs solo while its partner is down; that would give away which node is
-armed just as surely as skipping the no-feed cycle would.
+armed just as surely as skipping the no-feed cycle would. ``FeedTimeout`` is
+retried once first (Recover, then the same dispense again). A second
+``FeedTimeout`` pauses like every other fault.
 
 One trial:
   1. Dispense the fed arm; no-feed-dispense the other.
@@ -137,6 +139,7 @@ def build(
 
     kit.log_faults(exp)
     kit.log_feed_skipped(exp)
+    kit.log_pellet_reloads(exp)
 
     @exp.on_start
     def _log_start(control):

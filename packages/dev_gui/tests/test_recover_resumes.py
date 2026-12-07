@@ -13,7 +13,7 @@ import pytest
 
 from base_station.experiment import EventKind, NodeEvent
 from base_station.experiment.templates.two_armed_bandit import build as build_bandit
-from base_station.protocol import CanCmd
+from base_station.protocol import CanCmd, ServiceStatus
 
 
 def _bandit():
@@ -72,7 +72,7 @@ def test_recover_during_raise_does_not_wait_out_the_presentation_timeout() -> No
 def test_recover_of_faulted_node_resumes_and_runs_a_full_trial() -> None:
     runner = _bandit()
     runner.inject(NodeEvent(EventKind.FAULT, node_id=1, timestamp=1.0,
-                            data={"fault_code": 5}))
+                            data={"fault_code": ServiceStatus.Jam}))
     runner.step(now=100.0)
     assert runner.ctx.trial == 1
     runner.recover_node(1, now=101.0)
@@ -140,7 +140,7 @@ def test_recover_all_broadcast_resumes_a_fault_paused_experiment() -> None:
     assert app._exp.start(ff, params={"seed": 1}, nodes=[1, 2], log=app._log)
     runner = app._exp.runner
     runner.inject([NodeEvent(EventKind.NODE_ONLINE, node_id=n, timestamp=0.0) for n in (1, 2)])
-    runner.inject(NodeEvent(EventKind.FAULT, node_id=1, timestamp=1.0, data={"fault_code": 5}))
+    runner.inject(NodeEvent(EventKind.FAULT, node_id=1, timestamp=1.0, data={"fault_code": ServiceStatus.Jam}))
     assert runner.ctx.is_halted(1)
 
     app._broadcast(CanCmd.Recover)

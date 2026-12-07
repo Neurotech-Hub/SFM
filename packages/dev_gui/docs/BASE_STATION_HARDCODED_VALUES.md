@@ -17,7 +17,7 @@ defaults those forms ship with, plus the ones that are *not* on a form.
 
 | Value      | Constant / key              | Location | Notes |
 | ---------- | --------------------------- | -------- | ----- |
-| **90 s**   | `PRESENTATION_TIMEOUT_S`    | `experiment/kit.py` | Mechanical safeguard on the feed/mimic raise-sync gate. Must sit above firmware's 30 s feed timeout plus travel. Not a behavioral ITI |
+| **150 s**  | `PRESENTATION_TIMEOUT_S`    | `experiment/kit.py` | Mechanical safeguard on the feed/mimic raise-sync gate. Covers one 60 s feed plus one 60 s reload plus travel. Not a behavioral ITI |
 | **60 s**   | `DEFAULT_HEARTBEAT_INTERVAL_S` | `app.py` / `node_registry.py` | Interval the GUI pushes to nodes via `SetConfig`. Firmware boot default is 5 s until this lands |
 | **3×**     | `HEARTBEAT_OFFLINE_MULTIPLIER` | `node_registry.py` | Seconds without a heartbeat before OFFLINE = interval × 3 (180 s at the 60 s default) |
 | **30 s**   | `DISCOVERY_IDLE_TIMEOUT_S`  | `discovery_manager.py` | No new ANNOUNCE/REJOIN for this long → discovery complete |
@@ -65,14 +65,20 @@ Pins are BCM numbering, fixed by the custom CAN HAT. See
 
 ## Presence (base-station side)
 
-The threshold itself is calibrated and stored on the node. The GUI only ships
-the multiplier used in `threshold = mean + factor × σ`.
+The node tracks its own baseline. The GUI only ships the factor, which is the
+percent rise above that baseline that counts as presence. A value stored in
+`~/.sfm/dev_settings.json` outside 0.2–10 (the old default of 60 was a sigma
+multiple) is reset to 1.0 on load.
 
 
 | Value | Constant | Location | Notes |
 | ----- | -------- | -------- | ----- |
-| 60 | `DEFAULT_PRESENCE_FACTOR` | `dev_settings.py` | Dev-settings default; persisted under `~/.sfm/dev_settings.json`. A file that already stores a factor keeps that value |
-| 0.1–100 | `PRESENCE_FACTOR_MIN` / `MAX` | `protocol.py` | Clamp on `SetConfig` payload; mirrors firmware |
+| 1.0 | `DEFAULT_PRESENCE_FACTOR` | `dev_settings.py` | Dev-settings default. Percent above baseline |
+| 0.2–10 | `PRESENCE_FACTOR_MIN` / `MAX` | `protocol.py` | Clamp on `SetConfig` payload; mirrors firmware |
+
+The opt-in 1 Hz trace is logged to `{session}_presence_trace.csv`, next to the
+heartbeat sibling, and is not shown in the event strip. Summarize a run with
+`python -m sfm_analysis.analysis.presence_drift SESSION.csv`.
 
 
 ---
@@ -85,7 +91,7 @@ Shared by every `@exp.script` template (`kit.synchronized_cycle`,
 
 | Value | Constant | Location | Notes |
 | ----- | -------- | -------- | ----- |
-| 90 s | `PRESENTATION_TIMEOUT_S` | `kit.py` | Raise-sync gate; on timeout the unpresented arm is Recover'd |
+| 150 s | `PRESENTATION_TIMEOUT_S` | `kit.py` | Raise-sync gate; on timeout the unpresented arm is Recover'd |
 | 64 | `MAX_ADVANCES_PER_TICK` | `script.py` | Cap on consecutive yield-resolves in one `step()` so a tight loop cannot spin the GUI |
 | 100 ms | `_poll` / `_run` reschedule | `kit.after_advance` | Presence-clear / session-pause poll interval (free-feeding reloads) |
 | 5 s | `resolve_advance` `default_delay_s` | `kit.py` | Fallback ITI if a template does not pass its own default |

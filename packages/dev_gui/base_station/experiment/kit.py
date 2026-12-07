@@ -12,6 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence, Tuple, Union
 
+from ..protocol import ServiceStatus
+from .events import EventKind
 from .runner import Experiment
 
 if TYPE_CHECKING:
@@ -28,8 +30,8 @@ ADVANCE_MODES_WITH_BNC = ADVANCE_MODES + ("bnc",)
 _MODE_ALIASES = {"timer": "fixed_delay"}
 
 # Mechanical safeguard for the presentation sync gate (not a behavioral timeout).
-# Comfortably above the firmware's worst-case feed timeout (30s) plus travel.
-PRESENTATION_TIMEOUT_S = 90.0
+# One 60 s feed plus one 60 s reload plus travel. Not a behavioral ITI.
+PRESENTATION_TIMEOUT_S = 150.0
 
 
 @dataclass
@@ -271,6 +273,26 @@ def log_faults(exp: Experiment) -> None:
         control.log("recovered", node=event.node_id)
 
 
+def log_pellet_reloads(exp: Experiment) -> None:
+    """
+    Flag a reload that follows a retract.
+
+    The wheel turning again because the pellet was missing after the plate
+    came home is not a normal delivery. A pellet that rolls back during the
+    firmware recheck raises instead, and that path never emits PelletReload.
+    """
+
+    @exp.on(EventKind.PELLET_RELOAD)
+    def _reload(control, event) -> None:
+        control.log(
+            "pellet_reload_after_retract",
+            node=event.node_id,
+            warning=1,
+            reason=event.data.get("reason"),
+            attempt=event.data.get("attempt"),
+        )
+
+
 def log_feed_skipped(exp: Experiment) -> None:
     """
     Register standard FeedSkipped logging.
@@ -480,72 +502,102 @@ def synchronized_cycle(
     A pellet that falls off the fed plate during the raise (PelletLost) is a
     fault like any other: the cycle returns ``faulted`` and the node stays
     halted until an operator recovers it. Nothing is re-dispensed here.
+
+    ``FeedTimeout`` is the exception. The first one on a dispense recovers
+    that node and commands the cycle once more (same trial). A second
+    ``FeedTimeout``, and every other fault, still returns ``faulted``.
     """
     fed_t = _int_tuple(fed)
     mimic_t = tuple(n for n in _int_tuple(mimic_nodes) if n not in fed_t)
     commanded = fed_t + mimic_t
-    result = CycleResult(fed=fed_t, mimic_nodes=mimic_t)
     if not commanded:
-        result.ok = True
-        return result
+        return CycleResult(fed=fed_t, mimic_nodes=mimic_t, ok=True)
 
-    for n in commanded:
-        control.clear_presentation(n)
-    accepted: Dict[int, bool] = {}
-    # Mimics go out FIRST. A no-feed node raises when it hears a peer's Raising
-    # event, and it can only latch that event once its own cycle is running. A
-    # fed node whose plate is already at the top raises without homing
-    # (firmware's beginOccupiedDispense), so commanding it first can put its
-    # Raising frame on the bus before the mimic has been told to do anything —
-    # the mimic would then hold at the drop position until Recover.
-    for n in mimic_t:
-        accepted[n] = bool(control.dispense(n, feed=False))
-    for n in fed_t:
-        accepted[n] = bool(control.dispense(n))
-    result.accepted = accepted
+    # One automatic retry after FeedTimeout. The flag lives across the yield,
+    # so the second timeout of this same dispense pauses instead of looping.
+    feed_timeout_retried = False
+    while True:
+        result = CycleResult(fed=fed_t, mimic_nodes=mimic_t)
+        for n in commanded:
+            control.clear_presentation(n)
+        accepted: Dict[int, bool] = {}
+        # Mimics go out FIRST. A no-feed node raises when it hears a peer's Raising
+        # event, and it can only latch that event once its own cycle is running. A
+        # fed node whose plate is already at the top raises without homing
+        # (firmware's beginOccupiedDispense), so commanding it first can put its
+        # Raising frame on the bus before the mimic has been told to do anything —
+        # the mimic would then hold at the drop position until Recover.
+        for n in mimic_t:
+            accepted[n] = bool(control.dispense(n, feed=False))
+        for n in fed_t:
+            accepted[n] = bool(control.dispense(n))
+        result.accepted = accepted
 
-    if not all(accepted.values()):
-        failed = next(n for n, ok in accepted.items() if not ok)
-        cause = "halted" if control.is_halted(failed) else "plate_occupied"
-        result.invalid = True
-        result.invalid_reason = cause
-        # Some nodes were accepted before the veto hit. Any mimic among them is
-        # now lowering toward a hold that waits on a peer raise which is no
-        # longer coming — a vetoed fed node never starts a cycle, and an
-        # occupied-but-already-elevated one presents via FeedSkipped without
-        # ever raising. Clear them now; otherwise they sit at the drop position
-        # until an operator notices.
-        _recover_unpresented(control, [n for n, ok in accepted.items() if ok])
+        if not all(accepted.values()):
+            failed = next(n for n, ok in accepted.items() if not ok)
+            cause = "halted" if control.is_halted(failed) else "plate_occupied"
+            result.invalid = True
+            result.invalid_reason = cause
+            # Some nodes were accepted before the veto hit. Any mimic among them is
+            # now lowering toward a hold that waits on a peer raise which is no
+            # longer coming — a vetoed fed node never starts a cycle, and an
+            # occupied-but-already-elevated one presents via FeedSkipped without
+            # ever raising. Clear them now; otherwise they sit at the drop position
+            # until an operator notices.
+            _recover_unpresented(control, [n for n, ok in accepted.items() if ok])
+            if on_commanded is not None:
+                on_commanded(result)
+            return result
+
         if on_commanded is not None:
             on_commanded(result)
-        return result
 
-    if on_commanded is not None:
-        on_commanded(result)
+        ready = yield control.wait_until(
+            lambda c: all(c.presentation_done(n) for n in commanded),
+            node=commanded,
+            timeout=timeout,
+            label="arms_presented",
+            abort_on_recover=True,
+        )
+        if ready.faulted or ready.timed_out:
+            # A no-feed node holds at the drop position until a peer raises, with no
+            # timeout of its own — so an arm that never presented is still parked in
+            # Dwelling, where firmware rejects the next trial's dispense (it accepts
+            # only Idle/Loaded). Recover it here or the whole session wedges on the
+            # first hopper jam.
+            #
+            # Both exits need this, and the faulted one is the common case: the fed
+            # node's feed timeout fires well inside PRESENTATION_TIMEOUT_S, so
+            # a jam (or a PelletLost) surfaces as `faulted`, not `timed_out`.
+            # A halted node is left alone here; the FeedTimeout branch below
+            # recovers it once. Every other fault stays halted for the operator.
+            _recover_unpresented(control, commanded)
+        if ready.faulted:
+            code = control.fault_code(ready.faulted_node)
+            # An operator Recover aborts this wait with recovered set. That is
+            # not a FeedTimeout, even if the node faulted with one earlier.
+            if (
+                not ready.recovered
+                and not feed_timeout_retried
+                and code == ServiceStatus.FeedTimeout
+            ):
+                feed_timeout_retried = True
+                control.log(
+                    "feed_timeout_retry",
+                    node=ready.faulted_node,
+                    warning=1,
+                    attempt=1,
+                )
+                # Script path: do not call runner.recover_node. That fires
+                # on_recover and advances the script from inside this yield.
+                control.recover_node(ready.faulted_node)
+                continue
+            result.faulted = True
+            result.recovered = ready.recovered
+            result.faulted_node = ready.faulted_node
+            return result
+        break
 
-    ready = yield control.wait_until(
-        lambda c: all(c.presentation_done(n) for n in commanded),
-        node=commanded,
-        timeout=timeout,
-        label="arms_presented",
-        abort_on_recover=True,
-    )
-    if ready.faulted or ready.timed_out:
-        # A no-feed node holds at the drop position until a peer raises, with no
-        # timeout of its own — so an arm that never presented is still parked in
-        # Dwelling, where firmware rejects the next trial's dispense (it accepts
-        # only Idle/Loaded). Recover it here or the whole session wedges on the
-        # first hopper jam.
-        #
-        # Both exits need this, and the faulted one is the common case: the fed
-        # node's 30 s feed timeout fires well inside PRESENTATION_TIMEOUT_S, so
-        # a jam (or a PelletLost) surfaces as `faulted`, not `timed_out`.
-        _recover_unpresented(control, commanded)
-    if ready.faulted:
-        result.faulted = True
-        result.recovered = ready.recovered
-        result.faulted_node = ready.faulted_node
-        return result
     if ready.timed_out:
         result.invalid = True
         result.invalid_reason = "arm_never_presented"

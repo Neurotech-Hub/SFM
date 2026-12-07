@@ -668,7 +668,11 @@ def test_free_feeding_immediate_reload_when_delay_zero() -> None:
 
 
 def test_healthy_node_reloads_while_another_is_faulted() -> None:
-    """A fault halts only that node. The other node still reloads on its delay."""
+    """A fault halts only that node. The other node still reloads on its delay.
+
+    Jam stands in for a fault that does not auto-retry. FeedTimeout recovers
+    once and would not leave the node halted.
+    """
     exp = build_free_feeding(nodes=[1, 2], reload_delay_s=2.0, seconds=60)
     runner = exp.make_runner()
     runner.start(now=0.0)
@@ -686,7 +690,7 @@ def test_healthy_node_reloads_while_another_is_faulted() -> None:
             EventKind.FAULT,
             node_id=1,
             timestamp=2.0,
-            data={"fault_code": ServiceStatus.FeedTimeout},
+            data={"fault_code": ServiceStatus.Jam},
         )
     )
 
@@ -1434,6 +1438,53 @@ def test_free_feeding_pellet_lost_halts_without_auto_recovery() -> None:
     assert CanCmd.Recover not in sent
     assert CanCmd.Dispense not in sent
     assert faults[0].node_id == 1
+
+
+def test_free_feeding_feed_timeout_retries_once() -> None:
+    """The first FeedTimeout recovers and dispenses again. The second halts."""
+    exp = build_free_feeding(nodes=[1], reload_delay_s=2.0, seconds=60)
+    runner = exp.make_runner()
+    runner.start(now=0.0)
+    runner.ctx.commands_sent.clear()
+
+    runner.inject(NodeEvent(
+        EventKind.FAULT, node_id=1, timestamp=1.0,
+        data={"fault_code": ServiceStatus.FeedTimeout},
+    ))
+    assert not runner.ctx.is_halted(1)
+    retries = [e for e in runner.ctx.log_entries if e.name == "feed_timeout_retry"]
+    assert len(retries) == 1
+    assert retries[0].fields.get("warning") == 1
+    sent = [(node, cmd) for (node, cmd, _) in runner.ctx.commands_sent]
+    assert sent == [(1, CanCmd.Recover), (1, CanCmd.Dispense)]
+
+    runner.inject(NodeEvent(
+        EventKind.FAULT, node_id=1, timestamp=2.0,
+        data={"fault_code": ServiceStatus.FeedTimeout},
+    ))
+    assert runner.ctx.is_halted(1)
+    sent = [(node, cmd) for (node, cmd, _) in runner.ctx.commands_sent]
+    assert sent == [(1, CanCmd.Recover), (1, CanCmd.Dispense)]
+    assert len([e for e in runner.ctx.log_entries if e.name == "feed_timeout_retry"]) == 1
+
+
+def test_free_feeding_take_clears_feed_timeout_retry() -> None:
+    """A successful take lets a later FeedTimeout retry once more."""
+    exp = build_free_feeding(nodes=[1], reload_delay_s=2.0, seconds=60)
+    runner = exp.make_runner()
+    runner.start(now=0.0)
+
+    runner.inject(NodeEvent(
+        EventKind.FAULT, node_id=1, timestamp=1.0,
+        data={"fault_code": ServiceStatus.FeedTimeout},
+    ))
+    runner.inject(NodeEvent(EventKind.PELLET_TAKEN, node_id=1, timestamp=2.0))
+    runner.inject(NodeEvent(
+        EventKind.FAULT, node_id=1, timestamp=3.0,
+        data={"fault_code": ServiceStatus.FeedTimeout},
+    ))
+    assert not runner.ctx.is_halted(1)
+    assert len([e for e in runner.ctx.log_entries if e.name == "feed_timeout_retry"]) == 2
 
 
 def test_resume_continues_trial_and_pellet_counters() -> None:
