@@ -4,16 +4,15 @@
 
 namespace sfm {
 
-// Bump together with firmware/library.properties. Minor for behaviour or
-// protocol changes, patch for fixes. Record what changed under Versioning
-// in firmware/docs/HARDCODED_VALUES.md. 1.6.0: dome-safe raise, auto-reload,
-// drop position latched at the raw PG2 break, and this version report.
-// 1.7.0: 1 s take confirm, PelletReturned, FeedSkipped presented byte.
-// 1.7.1: presence baseline tracking, percent factor, trace, bout summary.
-// 1.7.2: reload beam recheck, 60 s feed timeout.
+// Bump together with firmware/library.properties. major.minor is the board
+// revision (board v1.0 is 1.0.x). Patch is the firmware release on that
+// board. Record what changed under Versioning in
+// firmware/docs/HARDCODED_VALUES.md.
+// 1.0.2 renames 1.7.2 for the v1.0 board: reload beam recheck, 60 s feed
+// timeout. Same code. Legacy 1.6.x and 1.7.x numbers stay in old logs.
 constexpr uint8_t kFirmwareVersionMajor = 1;
-constexpr uint8_t kFirmwareVersionMinor = 7;
+constexpr uint8_t kFirmwareVersionMinor = 0;
 constexpr uint8_t kFirmwareVersionPatch = 2;
-constexpr char    kFirmwareVersionStr[] = "1.7.2";
+constexpr char    kFirmwareVersionStr[] = "1.0.2";
 
 } // namespace sfm
