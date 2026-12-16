@@ -363,7 +363,7 @@ class NodeSimulator:
                 # GUI can confirm/refresh its MAC<->ID mapping from a live node.
                 # FirmwareInfo follows every Pong (major, minor, patch).
                 self._send_event(node, CanEvent.Pong, node.mac)
-                self._send_event(node, CanEvent.FirmwareInfo, bytes([1, 6, 0]))
+                self._send_event(node, CanEvent.FirmwareInfo, bytes([1, 1, 0]))
                 print(f"  [SIM] Node {node.node_id}: status LED blink (Ping)", flush=True)
 
             elif cmd == CanCmd.Dispense:

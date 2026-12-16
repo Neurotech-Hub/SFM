@@ -50,6 +50,8 @@ The Arduino library is the `firmware/` folder (not the repo root). Copy or symli
 
 Build node firmware with Arduino-ESP32 core **3.3.13** (Boards Manager: "esp32 by Espressif Systems"). Presence detection uses `touchRead()` from that core; do not mix cores across a fleet. The on-node presence test procedure is [firmware/docs/PRESENCE_DRIFT_TEST.md](firmware/docs/PRESENCE_DRIFT_TEST.md).
 
+Firmware `major.minor` is the board revision: board v1.0 runs 1.0.x and board v1.1 runs 1.1.x. Firmware tags use the `fw-` prefix (`fw-1.0.2` is 1.7.2 renamed for the v1.0 board; `fw-1.1.0` is the first v1.1 release). The repo tag `v1.0.0` is an older snapshot of firmware 1.6.0, not a firmware release.
+
 ## Documentation
 
 | Doc | What it's for |

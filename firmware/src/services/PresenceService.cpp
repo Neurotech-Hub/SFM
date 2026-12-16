@@ -34,6 +34,11 @@ void sortU16(uint16_t *v, uint8_t n) {
 
 // ---------------------------------------------------------------------------
 ServiceStatus PresenceService::begin() {
+    // Hold the shield conductor low. 1.1.0 does not enable the touch shield
+    // driver; a floating shield wire on J3 pin 1 would add noise to GPIO5.
+    pinMode(PIN_TOUCH_SHIELD, OUTPUT);
+    digitalWrite(PIN_TOUCH_SHIELD, LOW);
+
     pinMode(PIN_PRESENCE, INPUT);
     loadFromNvs();
 

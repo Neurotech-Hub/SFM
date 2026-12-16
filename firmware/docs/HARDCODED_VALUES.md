@@ -237,7 +237,16 @@ The on-node test procedure is [PRESENCE_DRIFT_TEST.md](PRESENCE_DRIFT_TEST.md).
 
 ## Versioning
 
-The running firmware reports itself as `CanEvent::FirmwareInfo` (`0x15`, payload `major, minor, patch`). The base station logs that as a `Firmware Info` row and copies the per-node map into `session_start`. A node that never sends it (1.5.0 or older) is logged as `unknown`.
+The running firmware reports itself as `CanEvent::FirmwareInfo` (`0x15`, payload `major, minor, patch`). The base station logs that as a `Firmware Info` row and copies the per-node map into `session_start`. A node that never sends it (1.5.0 or older) is logged as `unknown`. Nothing in the code compares these numbers, so a lower number than an older log row is safe.
+
+`major.minor` is the board revision. `patch` is the firmware release on that board.
+
+| Board | Firmware | Notes |
+| ----- | -------- | ----- |
+| v1.0  | 1.0.x    | Frozen line. Current release **1.0.2** (tag `fw-1.0.2`) |
+| v1.1  | 1.1.x    | Current release **1.1.0** (tag `fw-1.1.0`) |
+
+Every release bumps the patch, including a behaviour change or a protocol change. This entry has to say whether the wire format or the base station changed, because the minor number no longer means that. Firmware tags use the `fw-` prefix. The repo tag `v1.0.0` is an older snapshot of firmware 1.6.0, not a firmware release.
 
 The number lives in two places that must stay identical. `packages/dev_gui/tests/test_protocol.py` fails if they differ.
 
@@ -246,16 +255,38 @@ The number lives in two places that must stay identical. `packages/dev_gui/tests
 | `firmware/src/SFMVersion.h` | `kFirmwareVersionMajor` / `Minor` / `Patch` and `kFirmwareVersionStr` |
 | `firmware/library.properties` | `version=` |
 
-Use the **minor** number for a behaviour or protocol change, and the **patch** number for a fix that does not change the wire format. Current release: **1.7.2**.
-
 When you bump the version, add a subsection here for the new number. The base station only records the number; this list is what that number means.
 
-### 1.7.2
+Old numbers, and what they are now:
 
-Reload and feed-timeout behaviour only. Wire format unchanged. Flash the nodes; the base station from the same tree also retries `FeedTimeout` once and logs a reload-after-retract warning.
+| Old number | Meaning |
+| ---------- | ------- |
+| 1.5.0 and older | Legacy. Did not send `FirmwareInfo`. Logged as `unknown` |
+| 1.6.0, 1.7.0, 1.7.1 | Legacy numbers on the v1.0 board. They stay in old logs |
+| 1.7.2 | Same code as **1.0.2**, the frozen v1.0-board release |
+
+### 1.1.0
+
+First firmware for the v1.1 board. Wire format unchanged from 1.0.2. v1.0 boards stay on 1.0.2; this build's pin map does not match that board.
+
+- **AEI is GPIO16** (was GPIO14), through a 100 ohm series resistor on RJ45 IN pin 4.
+- **GPIO14 is the touch shield** (J3 pin 1). Held LOW. `touchRead()` on GPIO5 is unchanged, so the shield driver is not enabled.
+- **Touch path.** GPIO5 now reaches J3 pin 3 through a 510 ohm resistor and a TPD2E001 clamp. Re-check the presence baseline on v1.1 hardware.
+
+### 1.0.2
+
+Renumber of 1.7.2 for the v1.0 board. Same code, same wire format. Reload and feed-timeout behaviour only. Flash the nodes only if they should report 1.0.2 instead of 1.7.2. The base station from the same tree also retries `FeedTimeout` once and logs a reload-after-retract warning.
 
 - **Reload recheck.** After a retract, if the pellet beam is clear, wait `kPelletReloadRecheckMs` (1 s) with motors off before starting M1. Beam blocked again → raise. Still clear → `PelletReload` as before.
 - **Feed timeout 60 s** (was 30 s). Same `FeedTimeout` code and message.
+
+## Legacy numbering
+
+These subsections describe the releases as they were numbered at the time. The behaviour is what 1.0.2 contains, except where a later subsection replaces it.
+
+### 1.7.2
+
+Same firmware as 1.0.2, under the old number. See that subsection.
 
 ### 1.7.1
 

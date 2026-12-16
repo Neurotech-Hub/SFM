@@ -1,6 +1,6 @@
 # Presence drift — on-node test procedure
 
-Firmware 1.7.1. Flash the base station from the same tree before the nodes.
+Firmware 1.1.0, board v1.1. Flash the base station from the same tree before the nodes.
 Heartbeat byte 3 is still presence 0/1. The new flag bits are in byte 4, and
 `PresenceCalResult` no longer carries a threshold.
 
@@ -21,8 +21,9 @@ python -m sfm_analysis.analysis.presence_drift SESSION.csv
 USB is fine here. Serial monitor at 115200. `pres` prints the live numbers,
 `trace` toggles the CAN trace, `factor 1.0` sets the percent.
 
-- Flash 1.7.1 over a 1.7.0 node that has a stored calibration. The old NVS
-  keys are deleted and the factor comes up 1.0 (`pres`).
+- Flash 1.1.0. A node that still has the pre-1.7.1 NVS keys (`presThr`,
+  `presFac`, `presMean`, `presStd`) deletes them and comes up at factor 1.0
+  (`pres`). A node already on `presPct` keeps that factor.
 - A finger on the pad gives one present and one clear, with no chatter.
   The edge is about 200 ms behind the touch.
 - A single tap on the pad wire does not assert presence.
@@ -82,7 +83,9 @@ A fresh 24 h with animals. No re-baseline and no factor change.
 
 ## 6. Hardware, separate
 
-Pad-end fixes on the current boards, timed as above. Decide whether the
-next board moves `PIN_AEI` off GPIO14 so that pin can drive a touch shield,
-before the production order. Do that only if the 24 h traces show water
-films or cable movement as the main noise.
+Pad-end fixes on the current boards, timed as above. Board v1.1 already
+moves AEI to GPIO16 and routes GPIO14 to the touch shield on J3 pin 1.
+Firmware 1.1.0 holds that line LOW and still reads the pad with `touchRead()`
+on GPIO5, so the shield driver is not in use. Re-run steps 1–4 on v1.1
+boards: the 510 ohm series resistor, the TPD2E001 clamp, and J3 change the
+baseline relative to v1.0.

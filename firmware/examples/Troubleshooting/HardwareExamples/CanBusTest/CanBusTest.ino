@@ -10,7 +10,7 @@
 //   Device-B (OUT port open)      -> 120 Ω resistor engaged automatically
 //
 // Daisy-chain enable:
-//   Device-A: tie AEI (GPIO14) HIGH (to 3.3 V) to start the chain.
+//   Device-A: tie AEI (GPIO16) HIGH (to 3.3 V) to start the chain.
 //   Device-B: AEI is driven HIGH by Device-A's AEO (GPIO47) automatically
 //             once Device-A drives AEO HIGH (done here via 'id' command).
 //
@@ -66,7 +66,7 @@ void printHelp() {
 }
 
 void printChain() {
-    Serial.print(F("[CHAIN] AEI (GPIO14)="));
+    Serial.print(F("[CHAIN] AEI (GPIO16)="));
     Serial.print(digitalRead(sfm::PIN_AEI) == HIGH ? F("HIGH") : F("LOW"));
     Serial.print(F("  AEO (GPIO47)="));
     Serial.println(digitalRead(sfm::PIN_AEO) == HIGH ? F("HIGH") : F("LOW"));

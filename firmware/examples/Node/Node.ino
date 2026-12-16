@@ -4,7 +4,7 @@
 //   1. Flash to an ESP32-S3-MINI-1 with the SFM hardware attached.
 //   2. Open Serial Monitor at 115200 baud.
 //   3. On first boot the node has no ID; it will print "WaitAEI" until the
-//      base station (or the test bench) drives GPIO14 HIGH.
+//      base station (or the test bench) drives GPIO16 HIGH.
 //   4. Bench shortcut: type "id <n>" in Serial Monitor to assign an ID without
 //      a base station (e.g. "id 4" assigns node ID 4).
 //   5. Once an ID is assigned, the node listens for CAN commands on

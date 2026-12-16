@@ -1,7 +1,8 @@
 // MousePresenceTest – capacitive mouse-presence sensor bring-up + calibration.
 //
-// Pin:
-//   GPIO5  – PIN_PRESENCE (ESP32-S3 touchRead)
+// Pin (SFM v1.1, connector J3):
+//   GPIO5  – PIN_PRESENCE (ESP32-S3 touchRead), J3 pin 3
+//   GPIO14 – PIN_TOUCH_SHIELD, J3 pin 1, held LOW (shield driver is off)
 //   GPIO11 – PIN_BTN (short press starts calibration)
 //   GPIO9  – LED_IO_9 (solid ON while calibrating; confirm flash when done)
 //
@@ -291,7 +292,7 @@ void setup() {
     while (!Serial && millis() < 3000) {}
 
     Serial.println(F("\n===== SFM Mouse Presence Test ====="));
-    Serial.println(F("PIN_PRESENCE=GPIO5  BTN=GPIO11  LED9=GPIO9"));
+    Serial.println(F("PIN_PRESENCE=GPIO5 (J3-3)  SHIELD=GPIO14 held LOW (J3-1)  BTN=GPIO11  LED9=GPIO9"));
     Serial.println(F("presence = raw > thr"));
     Serial.println(F("Cal: thr = mean + factor*std_dev (5 s, pad CLEAR)"));
     Serial.print(F("Default thr=")); Serial.print(kDefaultThr);
@@ -300,6 +301,8 @@ void setup() {
 
     leds.begin();
     pinMode(PIN_BTN, INPUT_PULLUP);
+    pinMode(PIN_TOUCH_SHIELD, OUTPUT);
+    digitalWrite(PIN_TOUCH_SHIELD, LOW);
 
     sampleOnce();
     prevPresent = present;

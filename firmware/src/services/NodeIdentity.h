@@ -21,7 +21,7 @@ constexpr uint32_t kDiscoveryTimeoutMs = 5000; // give up waiting for ASSIGN
 // Manages the node's persistent ID (stored in NVS) and drives the AEO/AEI
 // daisy-chain discovery protocol at boot.
 //
-// AEI (GPIO14): INPUT_PULLDOWN – driven HIGH by upstream AEO / base station.
+// AEI (GPIO16): INPUT_PULLDOWN – driven HIGH by upstream AEO / base station.
 // AEO (GPIO47): OUTPUT – held LOW until identity is resolved, then set HIGH
 //               to enable the next downstream node.
 //

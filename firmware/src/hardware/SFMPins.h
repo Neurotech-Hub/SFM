@@ -4,6 +4,9 @@
 
 namespace sfm {
 
+// Pin map for the SFM v1.1 board (firmware 1.1.x). Board v1.0 stays on
+// firmware 1.0.2 (tag fw-1.0.2), where AEI is GPIO14 and there is no shield pin.
+
 // ---------------------------------------------------------------------------
 // CAN (TWAI)
 // ---------------------------------------------------------------------------
@@ -16,12 +19,20 @@ constexpr uint8_t PIN_CAN_RX = 13; // CAN_Rx  -> TWAI RX
 // AEI: Address Enable In  – driven HIGH by the upstream node's AEO (or base).
 // AEO: Address Enable Out – driven HIGH by this node once identity is resolved,
 //      enabling the next downstream node to participate in discovery.
-constexpr uint8_t PIN_AEI = 14; // CAN_IO_14  INPUT_PULLDOWN
+// GPIO16 reaches RJ45 IN pin 4 through R33 (100 ohm) and a PESD5V0L5UY clamp.
+// GPIO47 reaches RJ45 OUT pin 4 through R31 (100 ohm) and the same kind of clamp.
+constexpr uint8_t PIN_AEI = 16; // CAN_IO_16  INPUT_PULLDOWN
 constexpr uint8_t PIN_AEO = 47; // CAN_IO_47  OUTPUT (default LOW)
 
-// Spare CAN-RJ45 GPIOs – reserved for future use
+// Spare CAN-RJ45 GPIOs. Each leaves the module through a 100 ohm resistor
+// and a PESD5V0L5UY clamp (R30 on GPIO12, R32 on GPIO26).
 constexpr uint8_t PIN_AUX_CAN_A = 12; // CAN_IO_12
 constexpr uint8_t PIN_AUX_CAN_B = 26; // CAN_IO_26
+
+// Touch shield conductor on J3 pin 1, through R12 (0 ohm). GPIO14 is the only
+// ESP32-S3 touch channel that can drive a shield. 1.1.0 holds this output LOW
+// so a connected shield does not float. The shield driver itself is not on.
+constexpr uint8_t PIN_TOUCH_SHIELD = 14;
 
 // ---------------------------------------------------------------------------
 // Motor 1 – Pellet feeder (28BYJ-48 via ULN2003)
@@ -59,7 +70,7 @@ constexpr uint8_t PIN_PG3 = 44; // dome sensor; trigger = HIGH (dome open)
 // ---------------------------------------------------------------------------
 // Sensing / user IO
 // ---------------------------------------------------------------------------
-constexpr uint8_t PIN_PRESENCE = 5;  // Presence detection sensor (ESP32 touchRead)
+constexpr uint8_t PIN_PRESENCE = 5;  // J3 pin 3 via R29 (510 ohm). ESP32 touchRead
 constexpr uint8_t PIN_TOUCH    = PIN_PRESENCE; // alias — prefer PIN_PRESENCE
 constexpr uint8_t PIN_STATUS_LED = 39; // RGB / status LED
 constexpr uint8_t PIN_LED_IO_9   = 9;  // LED_IO_09
