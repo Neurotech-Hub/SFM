@@ -1,7 +1,7 @@
 {
   "name": "default",
   "label": "Generic Behavior Report",
-  "description": "Applies to any session regardless of experiment template: provenance, pellet accounting, retrieval timing, presence/occupancy, interaction funnel, throughput, and data quality.",
+  "description": "Applies to any session regardless of experiment template: provenance, pellet accounting, retrieval timing, presence/occupancy, interaction funnel, throughput, lighting, and data quality.",
   "matches": [],
   "sections": [
     { "ref": "timeline.explorer" },
@@ -13,6 +13,7 @@
     { "ref": "generic.presence" },
     { "ref": "generic.interaction_funnel" },
     { "ref": "generic.throughput" },
+    { "ref": "generic.lighting" },
     { "ref": "generic.data_quality" }
   ],
   "combined_sections": [

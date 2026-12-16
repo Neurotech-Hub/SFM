@@ -44,6 +44,9 @@ run_verify() {
   grep -q '^dtparam=spi=on' "$CONFIG_FILE" 2>/dev/null && rc=0 || rc=1
   check "SPI enabled in $CONFIG_FILE" "$rc"; [[ "$rc" -eq 0 ]] || failures=$((failures + 1))
 
+  grep -q '^dtparam=i2c_arm=on' "$CONFIG_FILE" 2>/dev/null && rc=0 || rc=1
+  check "I2C enabled in $CONFIG_FILE" "$rc"; [[ "$rc" -eq 0 ]] || failures=$((failures + 1))
+
   grep -q 'mcp2515-can0' "$CONFIG_FILE" 2>/dev/null && rc=0 || rc=1
   check "MCP2515 overlay present in $CONFIG_FILE" "$rc"; [[ "$rc" -eq 0 ]] || failures=$((failures + 1))
 
@@ -101,6 +104,14 @@ if ! grep -q 'mcp2515-can0' "$CONFIG_FILE"; then
   NEEDS_REBOOT=1
 fi
 
+# A Pi that already has the CAN overlay will not re-read the append file.
+# I2C is a separate line so an existing board still gets the lux meter bus.
+if ! grep -q '^dtparam=i2c_arm=on' "$CONFIG_FILE"; then
+  echo "Enabling I2C in $CONFIG_FILE"
+  printf '\n# SFM lux sensor (VEML7700 on I2C1)\ndtparam=i2c_arm=on\n' >> "$CONFIG_FILE"
+  NEEDS_REBOOT=1
+fi
+
 mkdir -p /etc/systemd/network
 cp "$NETWORK_SOURCE" "$NETWORK_UNIT"
 
@@ -116,6 +127,7 @@ systemctl restart systemd-networkd || true
 
 modprobe can-dev || true
 modprobe mcp251x || true
+modprobe i2c-dev || true
 
 if [[ "$NEEDS_REBOOT" -eq 1 ]] || ! ip link show can0 >/dev/null 2>&1; then
   echo

@@ -5,7 +5,7 @@ import { nodeName } from "../nodes.js";
 
 const KEEP = 400;      // rows held in memory
 const DRAW = 200;      // rows drawn
-const TYPES = ["EVENT", "COMMAND", "DISCOVERY", "BNC", "SYNC", "WARNING", "EXPERIMENT", "ERROR"];
+const TYPES = ["EVENT", "COMMAND", "DISCOVERY", "BNC", "SYNC", "SENSOR", "WARNING", "EXPERIMENT", "ERROR"];
 const COLS = ["Time", "Node", "Dir", "Type", "Event", "ID", "Data", "Details"];
 
 export function createLog(ctx) {

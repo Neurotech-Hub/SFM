@@ -20,7 +20,10 @@
 # gpio=6=op,dl          -> BNC_OUT pin is pulled high by hardware at boot. This
 #                         drives it low as early as possible to prevent
 #                         erroneous pulses.
+# i2c_arm=on            -> I2C1 on GPIO2 (SDA) and GPIO3 (SCL) for the onboard
+#                         VEML7700 lux meter. The Pi's own pull-ups serve the bus.
 # -----------------------------------------------------------------------------
+dtparam=i2c_arm=on
 dtparam=spi=on
 dtoverlay=mcp2515-can0,oscillator=12000000,interrupt=5,spimaxfrequency=10000000
 gpio=6=op,dl

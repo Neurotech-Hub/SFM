@@ -21,7 +21,8 @@ Sections (see --skip):
   aeo         AEO (GPIO27) daisy-chain enable output
   bnc_out     BNC OUT (GPIO6) idle/drive/pulse timing
   bnc_in      BNC IN 1 / BNC IN 2 (GPIO12/13) idle level + edge detection
-  button      User button (GPIO3)
+  button      User button (GPIO4)
+  lux         VEML7700 ambient light on I2C1
   full_loop   End-to-end: BNC IN 1 -> CAN broadcast dispense -> BNC OUT pulse
 """
 
@@ -203,11 +204,25 @@ def check_bnc_in(io: IOManager, which: int) -> None:
 # ---------------------------------------------------------------------------
 
 def check_button(io: IOManager) -> None:
-    _section("User button (GPIO3)")
+    _section("User button (GPIO4)")
     pressed = {"flag": False}
     io.on_button_press(lambda: pressed.__setitem__("flag", True))
     input("  Press the user button now, then press Enter here...")
     _record("Button press detected", pressed["flag"])
+
+
+def check_lux() -> None:
+    _section("Lux meter (VEML7700 on I2C1)")
+    from base_station.lux import LuxMeter
+
+    meter = LuxMeter()
+    sample = meter.read()
+    if sample is None:
+        print(f"  No reading: {meter.unavailable}")
+        _record("VEML7700 lux reading", False)
+        return
+    print(f"  {sample.lux} lux (raw {sample.raw}, gain {sample.gain}, {sample.it_ms} ms)")
+    _record("VEML7700 lux reading", sample.lux >= 0)
 
 
 # ---------------------------------------------------------------------------
@@ -250,7 +265,7 @@ def check_full_loop(io: IOManager, interface: str) -> None:
 # Entry point
 # ---------------------------------------------------------------------------
 
-SECTIONS = ("can", "aeo", "bnc_out", "bnc_in", "button", "full_loop")
+SECTIONS = ("can", "aeo", "bnc_out", "bnc_in", "button", "lux", "full_loop")
 
 
 def main() -> None:
@@ -286,6 +301,8 @@ def main() -> None:
             check_bnc_in(io, 2)
         if "button" not in skip:
             check_button(io)
+        if "lux" not in skip:
+            check_lux()
         if "full_loop" not in skip:
             check_full_loop(io, args.interface)
     finally:

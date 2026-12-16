@@ -42,6 +42,7 @@ from .io_manager import (
     PulseRecord,
 )
 from .log_manager import LogEntry, LogManager, sanitize_session_name
+from .lux import LUX_INTERVAL_S, LuxMeter
 from .mac_id_registry import DEFAULT_REGISTRY_PATH, MacIdRegistry
 from .dev_settings import DevSettings
 from .notifier import Notifier, NotifySettings
@@ -320,6 +321,11 @@ class BaseStationEngine:
         # Pulses the receive thread asked for and the pulse thread refused.
         self._pulse_refusals: "queue.Queue[Tuple[str, int, float]]" = queue.Queue()
         self._next_periodic: Optional[float] = None
+        # Lux meter is opened in connect() so a tick on an unconnected engine
+        # (and the unit tests that drive one) does not probe I2C.
+        self._lux: Optional[LuxMeter] = None
+        self._next_lux: Optional[float] = None
+        self._lux_warned = False
 
     # ------------------------------------------------------------------
     # Front-end hooks. A front-end overrides these to show what changed.
@@ -433,6 +439,9 @@ class BaseStationEngine:
         self._hb_configured_nodes.clear()
         self._hb_roster_configured = False
         self._log = LogManager(log_dir=log_dir, auto_save=auto_save)
+        self._lux = LuxMeter()
+        self._next_lux = None
+        self._lux_warned = False
         # Reload persistent MAC↔ID map in case it was edited on disk
         self._mac_registry.load()
         self._discovery = DiscoveryManager(self._can, self._io, self._mac_registry)
@@ -504,6 +513,9 @@ class BaseStationEngine:
         if self._log:
             self._log.close()
         self._can = self._registry = self._log = self._discovery = None
+        self._lux = None
+        self._next_lux = None
+        self._lux_warned = False
         self._rx_tap_installed = False
         self._hb_configured_nodes.clear()
         self._hb_roster_configured = False
@@ -573,6 +585,7 @@ class BaseStationEngine:
         # 3b. Base-station dispense scheduler (interval + chained modes)
         self._guard("schedulers", self._tick_schedulers, now)
         self._guard("periodic out", self._tick_periodic, time.monotonic())
+        self._guard("lux", self._tick_lux, time.monotonic())
 
         # 3c. Has the wall clock been stepped?
         self._guard("clock check", self._check_clock)
@@ -1374,6 +1387,63 @@ class BaseStationEngine:
             self._next_periodic += interval
             if self._next_periodic < now_mono:      # the engine stalled; don't fire a burst
                 self._next_periodic = now_mono + interval
+
+    def _tick_lux(self, now_mono: float) -> None:
+        """One ambient-light sample per minute, stamped with the wall clock.
+
+        The first sample is taken on the first tick after connect. A stall
+        produces one late sample, not a catch-up burst. A missing sensor is
+        logged once and then left alone.
+        """
+        meter = self._lux
+        if meter is None or self._log is None:
+            return
+        if meter.unavailable:
+            self._warn_lux_once(meter.unavailable)
+            return
+        if self._next_lux is None:
+            self._next_lux = now_mono
+        if now_mono < self._next_lux:
+            return
+        sample = meter.read()
+        self._next_lux = now_mono + LUX_INTERVAL_S
+        if meter.unavailable:
+            self._warn_lux_once(meter.unavailable or "lux sensor not available")
+            return
+        if sample is None:
+            return
+        self._log.add(LogEntry(
+            timestamp=time.time(),
+            direction="LOCAL",
+            node_id=0,
+            frame_type="SENSOR",
+            event_name="Lux",
+            raw_id=0,
+            raw_data=b"",
+            source="SYS",
+            fields={
+                "lux": sample.lux,
+                "raw": sample.raw,
+                "gain": sample.gain,
+                "it_ms": sample.it_ms,
+            },
+        ))
+
+    def _warn_lux_once(self, reason: str) -> None:
+        if self._lux_warned or self._log is None:
+            return
+        self._lux_warned = True
+        self._log.add(LogEntry(
+            timestamp=time.time(),
+            direction="SYS",
+            node_id=0,
+            frame_type="WARNING",
+            event_name="Lux sensor unavailable",
+            raw_id=0,
+            raw_data=b"",
+            details=reason,
+            source="SYS",
+        ))
 
     def manual_bnc_pulse(self) -> None:
         """Fire BNC OUT once for bench testing, regardless of Enabled."""

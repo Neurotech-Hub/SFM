@@ -13,7 +13,7 @@ overlay and ``can_manager.py`` for the SocketCAN wrapper). Responsibilities:
   - BNC OUT             : digital output with a hardware-precision one-shot
     pulse generator, used to mirror CAN/system events out to external
     recording systems (e.g. electrophysiology DAQs) for synchronization.
-  - User button (GPIO3) : simple debounced digital input.
+  - User button (GPIO4) : simple debounced digital input.
   - AEO (GPIO27)        : Address Enable Out — drives the daisy-chain
     discovery signal to the first node. Used by DiscoveryManager instead of
     it touching GPIO directly.
@@ -46,7 +46,7 @@ from . import realtime
 PIN_BNC_IN1 = 12   # BNC Input 1  — inverted Schmitt trigger
 PIN_BNC_IN2 = 13   # BNC Input 2  — inverted Schmitt trigger
 PIN_BNC_OUT = 6    # BNC Output   — non-inverting buffer + LED
-PIN_BTN     = 3    # User button
+PIN_BTN     = 4    # User button. GPIO2 (SDA) and GPIO3 (SCL) are the lux meter's I2C bus.
 PIN_AEO     = 27   # Address Enable Out -> first node in the daisy chain
                     # (CAN_IO_27 on the pin table; NOT GPIO17, which is a
                     # spare IO routed onto the CAN bus cable for future use)

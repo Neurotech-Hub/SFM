@@ -17,6 +17,7 @@
     { "ref": "generic.presence" },
     { "ref": "generic.interaction_funnel" },
     { "ref": "generic.throughput" },
+    { "ref": "generic.lighting" },
     { "ref": "generic.data_quality" }
   ],
   "combined_sections": [

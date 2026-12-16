@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from base_station.engine import BaseStationEngine
+from base_station.lux import LuxSample
 from base_station.io_manager import BncEdgeEvent, PulseRecord
 from base_station.log_manager import LogManager
 from base_station.node_registry import NodeRegistry
@@ -613,3 +614,74 @@ def test_a_bare_engine_needs_no_front_end(tmp_path) -> None:
     # A node with no known MAC is pinged to resolve it, then its event is logged.
     assert names == ["Ping", "Loaded"]
     assert e._read_hb_interval_input_s() == 60
+
+
+# ---------------------------------------------------------------------------
+# Lux samples
+# ---------------------------------------------------------------------------
+
+class _ScriptedLux:
+    def __init__(self, samples) -> None:
+        self.samples = list(samples)
+        self.unavailable = None
+        self.reads = 0
+
+    def read(self):
+        self.reads += 1
+        if not self.samples:
+            return None
+        return self.samples.pop(0)
+
+
+def _lux_engine(samples):
+    engine = BaseStationEngine(_args())
+    engine._can = _FakeCan()
+    engine._log = LogManager(auto_save=False)
+    meter = _ScriptedLux(samples)
+    engine._lux = meter
+    return engine, meter
+
+
+def test_a_lux_sample_is_logged_once_a_minute() -> None:
+    sample = LuxSample(lux=12.5, raw=27, gain="1/8", it_ms=100)
+    engine, meter = _lux_engine([sample, sample, sample])
+
+    engine._tick_lux(1000.0)
+    engine._tick_lux(1030.0)   # inside the minute: no second read
+    engine._tick_lux(1060.0)
+
+    rows = [r for r in engine._log.all_entries() if r.event_name == "Lux"]
+    assert meter.reads == 2
+    assert len(rows) == 2
+    assert rows[0].frame_type == "SENSOR"
+    assert rows[0].direction == "LOCAL"
+    assert rows[0].source == "SYS"
+    assert rows[0].node_id == 0
+    assert rows[0].fields == {"lux": 12.5, "raw": 27, "gain": "1/8", "it_ms": 100}
+
+
+def test_a_reader_that_returns_nothing_logs_no_lux_row() -> None:
+    engine, meter = _lux_engine([])
+    engine._tick_lux(0.0)
+    engine._tick_lux(60.0)
+    assert meter.reads == 2
+    assert [r for r in engine._log.all_entries() if r.event_name == "Lux"] == []
+
+
+def test_a_missing_sensor_warns_once_and_is_not_read_again() -> None:
+    engine, meter = _lux_engine([])
+    meter.unavailable = "I2C bus 1 is not available"
+    engine._tick_lux(0.0)
+    engine._tick_lux(120.0)
+    assert meter.reads == 0
+    warnings = [r for r in engine._log.all_entries() if r.event_name == "Lux sensor unavailable"]
+    assert len(warnings) == 1
+    assert warnings[0].frame_type == "WARNING"
+    assert warnings[0].details == "I2C bus 1 is not available"
+
+
+def test_tick_logs_a_lux_row_when_a_meter_is_attached() -> None:
+    engine, meter = _lux_engine([LuxSample(lux=1.0, raw=2, gain="1/8", it_ms=100)])
+    engine.tick()
+    assert meter.reads == 1
+    assert any(r.event_name == "Lux" for r in engine._log.all_entries())

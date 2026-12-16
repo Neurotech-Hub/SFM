@@ -10,6 +10,7 @@
     { "ref": "generic.provenance" },
     { "ref": "generic.retrieval_latency" },
     { "ref": "generic.throughput" },
+    { "ref": "generic.lighting" },
     { "ref": "generic.presence" },
     { "ref": "generic.interaction_funnel" },
     { "ref": "generic.data_quality" },

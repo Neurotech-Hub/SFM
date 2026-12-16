@@ -11,6 +11,7 @@
     { "ref": "generic.retrieval_latency" },
     { "ref": "bandit.latency_by_role"},
     { "ref": "generic.throughput" },
+    { "ref": "generic.lighting" },
     { "ref": "generic.presence" },
     { "ref": "generic.interaction_funnel" },
     { "ref": "generic.data_quality" },

@@ -14,6 +14,8 @@ against real hardware.
 | SPI MOSI      | 10       | MCP2515 data out                          |
 | SPI SCK       | 11       | MCP2515 clock                             |
 | MCP2515 INT   | 5        | Active-low interrupt                      |
+| I2C SDA       | 2        | VEML7700 lux meter, address 0x10          |
+| I2C SCL       | 3        | Same bus; also the JST light-sensor header |
 | Crystal       | —        | 12 MHz (Y1 on schematic)                  |
 
 ## Quick setup (recommended)

@@ -445,6 +445,53 @@ def throughput_section(ctx: SectionContext) -> Optional[SectionResult]:
     )
 
 
+def _lux_points(run) -> List[tuple]:
+    """(elapsed seconds, lux) for Lux rows whose fields carry a number."""
+    points = []
+    for row in run.rows:
+        if row.event_name != "Lux":
+            continue
+        value = row.fields.get("lux")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if value != value:  # NaN
+            continue
+        points.append((row.t, float(value)))
+    points.sort(key=lambda point: point[0])
+    return points
+
+
+def lighting_section(ctx: SectionContext) -> Optional[SectionResult]:
+    """Ambient light recorded by the base-station lux meter, one point per sample."""
+    parts = []
+    has_clock = False
+    for run in ctx.runs:
+        points = _lux_points(run)
+        if not points:
+            continue
+        heading = f"<h3>{escape_text(run.run_label)}</h3>" if len(ctx.runs) > 1 else ""
+        base = TimeBase.from_run(run)
+        has_clock = has_clock or base.wall(0) is not None
+        chart = charts.time_series(
+            base, 0.0, run.duration_s,
+            [TimeSeries("lux", points, key=0)],
+            y_label="lux",
+            title="Lighting",
+        )
+        legend = charts.legend([("lux", 0)])
+        parts.append(f"{heading}<figure>{legend}{chart}</figure>")
+
+    if not parts:
+        return SectionResult(section_id="generic.lighting", title="Lighting", html="", empty=True)
+
+    return SectionResult(
+        section_id="generic.lighting",
+        title="Lighting",
+        html="".join(parts),
+        uses_time_axis=has_clock,
+    )
+
+
 def faults_section(ctx: SectionContext) -> Optional[SectionResult]:
     """Alias that renders nothing.
 
@@ -486,6 +533,7 @@ SECTIONS: Dict[str, Any] = {
     "presence": presence_section,
     "interaction_funnel": interaction_funnel_section,
     "throughput": throughput_section,
+    "lighting": lighting_section,
     "faults": faults_section,
     "apparatus_health": apparatus_health_section,
 }

@@ -12,6 +12,7 @@
     { "ref": "generic.presence" },
     { "ref": "generic.interaction_funnel" },
     { "ref": "generic.throughput" },
+    { "ref": "generic.lighting" },
     { "ref": "generic.data_quality" },
     { "ref": "free_feeding.reload_latency", "beta": true },
     { "ref": "free_feeding.meal_bouts", "options": { "meal_gap_s": 300 }, "beta": true }

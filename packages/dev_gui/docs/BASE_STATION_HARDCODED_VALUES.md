@@ -54,8 +54,10 @@ Pins are BCM numbering, fixed by the custom CAN HAT. See
 | Value | Constant | Location | Notes |
 | ----- | -------- | -------- | ----- |
 | GPIO 12 / 13 / 6 | `PIN_BNC_IN1` / `IN2` / `OUT` | `io_manager.py` | BNC IN inverted Schmitt; BNC OUT non-inverting + LED |
-| GPIO 3 | `PIN_BTN` | `io_manager.py` | Front-panel button |
+| GPIO 4 | `PIN_BTN` | `io_manager.py` | Front-panel button. Active-low, 10 kΩ to 3.3 V on the HAT |
+| GPIO 2 / 3 | I2C1 SDA / SCL | `lux.py` | VEML7700 ambient light, 7-bit address 0x10. The Pi's own pull-ups are the bus pull-ups |
 | GPIO 27 | `PIN_AEO` | `io_manager.py` | Address Enable Out to the first node in the daisy chain |
+| 60 s | `LUX_INTERVAL_S` | `lux.py` | One VEML7700 sample written as a `SENSOR` / `Lux` log row |
 | 50 ms | `BUTTON_DEBOUNCE_S` | `io_manager.py` | Base-station button debounce |
 | 500 ms | `DEFAULT_SYNC_FLASH_MS` | `protocol.py` | Status-LED hold + BNC OUT pulse at session start (`CanCmd.SyncFlash`). Clamped 50–5000 ms |
 | 200 µs | `_PULSE_SPIN_MARGIN_S` | `io_manager.py` | Busy-spin tail of a BNC OUT pulse for edge timing |

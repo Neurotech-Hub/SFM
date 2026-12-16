@@ -1033,7 +1033,7 @@ class SFMApp(BaseStationEngine):
             dpg.add_text("Type:", color=(160,165,175,255))
             dpg.add_combo(
                 tag="log_filter_type",
-                items=["All", "EVENT", "COMMAND", "DISCOVERY", "BNC", "SYNC", "WARNING", "EXPERIMENT"],
+                items=["All", "EVENT", "COMMAND", "DISCOVERY", "BNC", "SYNC", "SENSOR", "WARNING", "EXPERIMENT"],
                 default_value="All",
                 width=120,
                 callback=self._refresh_log_table,
