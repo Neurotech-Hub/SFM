@@ -1,7 +1,7 @@
 """
 process_lock.py — only one process may own the CAN bus and the BNC lines.
 
-The DearPyGui app and the engine service both open SocketCAN and the GPIO
+Every engine process opens SocketCAN and the GPIO
 chip, and two of them at once would fight over both. Each takes this lock
 before it opens anything. The operating system drops the lock when the process
 ends, however it ends, so a crash never leaves it stuck.

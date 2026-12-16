@@ -1,12 +1,11 @@
 """
 experiment_form.py — turn form values into experiment parameters and nodes.
 
-This is the logic the DearPyGui app keeps in ``_collect_experiment_params``,
-``_collect_node_param`` and ``_effective_nodes``, with the widgets taken out.
+This is the form logic with no widgets in it.
 A front-end gives plain values (what the operator typed or ticked) and gets
 back what the engine's ``start_experiment`` wants: ``(params, nodes)``.
 
-Rules, unchanged from the DearPyGui app:
+Rules:
 
 * A parameter hidden by ``visible_when`` is submitted with its default.
 * The ``nodes`` parameter is not a build parameter. It picks the active nodes.
@@ -14,9 +13,8 @@ Rules, unchanged from the DearPyGui app:
   ``node_number`` is above 0; else the nodes whose ``node_choice`` is not the
   first option; else every node.
 
-One difference: a number outside its ``min``/``max`` is refused with a message.
-The DearPyGui widgets clamped what was typed, so the same input could not
-reach the experiment there; this refuses it instead of changing it silently.
+A number outside its ``min``/``max`` is refused with a message rather than
+clamped silently.
 """
 
 from __future__ import annotations

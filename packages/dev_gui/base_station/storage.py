@@ -3,9 +3,8 @@
 Resolves the log directory the base station writes to: an external drive
 mounted under ``/media/<user>/*`` if one is available, else ``~/sfm_logs``.
 
-This lives outside ``app.py`` so headless tools (``run_report.py``) can find
-the logs without importing dearpygui. ``app.py`` re-exports both functions
-under their historical private names, so GUI code is unchanged.
+It is a separate module so headless tools (``run_report.py``) can find the
+logs without importing the engine.
 """
 
 from __future__ import annotations

@@ -1,0 +1,4 @@
+6.18.60+rpt-rpi-2712
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+throttled=0x0

@@ -18,7 +18,7 @@ defaults those forms ship with, plus the ones that are *not* on a form.
 | Value      | Constant / key              | Location | Notes |
 | ---------- | --------------------------- | -------- | ----- |
 | **90 s**   | `PRESENTATION_TIMEOUT_S`    | `experiment/kit.py` | Mechanical safeguard on the feed/mimic raise-sync gate. Must sit above firmware's 30 s feed timeout plus travel. Not a behavioral ITI |
-| **60 s**   | `DEFAULT_HEARTBEAT_INTERVAL_S` | `app.py` / `node_registry.py` | Interval the GUI pushes to nodes via `SetConfig`. Firmware boot default is 5 s until this lands |
+| **60 s**   | `DEFAULT_HEARTBEAT_INTERVAL_S` | `engine.py` / `node_registry.py` | Interval the GUI pushes to nodes via `SetConfig`. Firmware boot default is 5 s until this lands |
 | **3×**     | `HEARTBEAT_OFFLINE_MULTIPLIER` | `node_registry.py` | Seconds without a heartbeat before OFFLINE = interval × 3 (180 s at the 60 s default) |
 | **30 s**   | `DISCOVERY_IDLE_TIMEOUT_S`  | `discovery_manager.py` | No new ANNOUNCE/REJOIN for this long → discovery complete |
 | **1 s**    | `iti_quiet_s` (all templates) | `experiments/*.json` | Presence must stay clear this long before the next trial when Advance = `presence_clear` |
@@ -31,14 +31,14 @@ defaults those forms ship with, plus the ones that are *not* on a form.
 
 | Value | Constant | Location | Notes |
 | ----- | -------- | -------- | ----- |
-| 250 kbps | `bitrate` default | `run.py`, `can_manager.py`, `deploy/80-can.network` | Must match firmware TWAI and the HAT overlay |
-| 2 | `--nodes` default | `run.py` | Expected node count on the setup screen |
-| `can0` | `--interface` default | `run.py` | SocketCAN device; use `vcan0` for the simulator |
+| 250 kbps | `bitrate` default | `service.py`, `can_manager.py`, `deploy/80-can.network` | Must match firmware TWAI and the HAT overlay |
+| 2 | `--nodes` default | `service.py` | Expected node count on the Connect step |
+| `can0` | `--interface` default | `service.py` | SocketCAN device; use `vcan0` for the simulator |
 | 30 s | `DISCOVERY_IDLE_TIMEOUT_S` | `discovery_manager.py` | Idle window after the last ANNOUNCE/REJOIN |
-| 3 s | `MAC_PING_RETRY_S` | `app.py` | Minimum gap between MAC-resolution Pings to the same node |
-| 60 s | `DEFAULT_HEARTBEAT_INTERVAL_S` | `app.py` | Pushed to every node after discovery |
+| 3 s | `MAC_PING_RETRY_S` | `engine.py` | Minimum gap between MAC-resolution Pings to the same node |
+| 60 s | `DEFAULT_HEARTBEAT_INTERVAL_S` | `engine.py` | Pushed to every node after discovery |
 | 3× interval | `HEARTBEAT_OFFLINE_MULTIPLIER` | `node_registry.py` | GUI tile + experiment `is_online` share this |
-| 1 s | `STALE_CHECK_INTERVAL` | `app.py` | How often the GUI sweeps nodes for missed heartbeats |
+| 1 s | `STALE_CHECK_INTERVAL` | `engine.py` | How often the GUI sweeps nodes for missed heartbeats |
 | 100 ms | `can.Bus.recv` poll | `can_manager.py` | RX thread poll; not a protocol timeout |
 | 20 ms | `can.Bus.send` timeout | `can_manager.py` | Per-frame TX wait |
 
@@ -178,7 +178,6 @@ fallbacks (kept in sync).
 | ----- | ----- | ----- |
 | `~/sfm_logs` | `storage.py` | Fallback when no writable external drive is mounted under `/media/<user>/*` |
 | 1000 | `LogManager(max_entries=…)` | Display ring only. Heartbeats are excluded. CSV is unbounded and written off the GUI thread |
-| 30 | `LOG_VISIBLE_ROWS` | Fixed event-strip widgets in `app.py`. Filters rewrite these in place |
 | 0.5 s | `UI_PAINT_INTERVAL` | Status line and pellet counters |
 | 1 s | `_FLUSH_INTERVAL_S` | `log_manager.py` background CSV flush |
 | 50000 | `_RETAINED_HISTORY` | `experiment/context.py` in-memory command and experiment-log lists |

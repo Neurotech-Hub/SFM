@@ -196,11 +196,11 @@ def _msg(arb_id: int, data: bytes):
 
 
 def _make_app():
-    from base_station.app import SFMApp
+    from base_station.engine import BaseStationEngine
     from base_station.log_manager import LogManager
     from base_station.node_registry import NodeRegistry
 
-    app = SFMApp(
+    app = BaseStationEngine(
         argparse.Namespace(interface="can0", bitrate=250000, nodes=2, log_dir="~/sfm_logs")
     )
     app._registry = NodeRegistry(2)
@@ -210,12 +210,7 @@ def _make_app():
 
 
 def test_fault_frame_notifies_once_and_a_heartbeat_does_not() -> None:
-    try:
-        app = _make_app()
-    except ModuleNotFoundError as exc:
-        if "dearpygui" in str(exc).lower():
-            pytest.skip("dearpygui not installed")
-        raise
+    app = _make_app()
 
     calls = []
     app._notifier.on_fault = lambda *args, **kwargs: calls.append(args)
@@ -242,12 +237,7 @@ def test_fault_frame_notifies_once_and_a_heartbeat_does_not() -> None:
 
 
 def test_dispatch_survives_a_notifier_failure() -> None:
-    try:
-        app = _make_app()
-    except ModuleNotFoundError as exc:
-        if "dearpygui" in str(exc).lower():
-            pytest.skip("dearpygui not installed")
-        raise
+    app = _make_app()
 
     def boom(*_args, **_kwargs):
         raise RuntimeError("notifier down")

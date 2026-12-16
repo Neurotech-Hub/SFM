@@ -119,17 +119,12 @@ class _FakeCan:
 
 
 def test_recover_all_broadcast_resumes_a_fault_paused_experiment() -> None:
-    try:
-        from base_station.app import SFMApp
-    except ModuleNotFoundError as exc:
-        if "dearpygui" in str(exc).lower():
-            pytest.skip("dearpygui not installed")
-        raise
+    from base_station.engine import BaseStationEngine
     from base_station.experiment.schema import DEFAULT_EXPERIMENTS_DIR, load_experiment_def
     from base_station.log_manager import LogManager
     from base_station.node_registry import NodeRegistry
 
-    app = SFMApp(argparse.Namespace(interface="can0", bitrate=250000, nodes=2, log_dir="~/sfm_logs"))
+    app = BaseStationEngine(argparse.Namespace(interface="can0", bitrate=250000, nodes=2, log_dir="~/sfm_logs"))
     app._can = _FakeCan()
     app._registry = NodeRegistry(2)
     app._log = LogManager(auto_save=False)

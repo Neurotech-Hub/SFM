@@ -72,6 +72,30 @@ add their own delay: the end-to-end time from a node's sensor to the pulse is no
 Frames sent by a normal-priority test sender can be delayed by busy programs and mistaken for engine
 delay, which is why the busy-machine rows run the sender at real-time priority.
 
+## Hardware v1.1 re-run (2026-12-16)
+
+Raw results: [`results/2026-12-16-hw-v1.1/`](results/2026-12-16-hw-v1.1/). Same pins, OUT cabled to IN 0, idle machine unless stated.
+Polarity unchanged; nothing missed in about 9,000 pulses and events.
+
+| Test | p99 | slowest |
+|---|---|---|
+| BNC OUT 10 / 1 / 100 ms, request to edge | 177 / 191 / 160 us | 1.9 / 8.1 / 1.0 ms |
+| BNC OUT 10 / 1 / 100 ms, width error | 113 / 74 / 133 us | 295 us / 1.5 / 1.2 ms |
+| `bnc_loopback event`, idle | 373 us | 8.2 ms (GC-like stall, default settings) |
+| `bnc_loopback event`, 4 busy programs | 829 us | 2.5 ms |
+
+Whole engine with 4 busy programs (`engine_loopback`, sender at real-time 60, 1000 events each):
+
+| Engine setup | frame to edge p99 | slowest |
+|---|---|---|
+| defaults (no real-time) | **1985 us (not met)** | 6.5 ms |
+| real-time 50 + GC freeze | 485 us | 581 us |
+| + 100 CAN frames/s | 630 us | 1.02 ms |
+| + 300 CAN frames/s | 733 us | 1.91 ms |
+
+The busy-machine criterion is met only with real-time priority. It is now enabled on the base station
+(`/etc/security/limits.d/90-sfm-realtime.conf`, `install-gui.sh --realtime 50`).
+
 ## What is being confirmed
 
 Three measurements, each with a proposed limit on the 99th percentile (p99) over
@@ -119,7 +143,7 @@ Stop the engine service first (`systemctl --user stop sfm-engine`) and start it 
 
 ## Before you start
 
-1. **Nothing else may hold the GPIO lines.** Close the DearPyGui GUI and any
+1. **Nothing else may hold the GPIO lines.** Stop the engine (`systemctl --user stop sfm-engine`) and any
    other base-station process first. Both would fight the tool for the pins.
 2. Note down, for the report:
    ```

@@ -7,7 +7,7 @@ with a message meant for the operator. ``run_command`` looks one up by name,
 checks its arguments, and wraps the outcome as ``{"ok": ..., ...}`` so a
 gateway can send it straight back.
 
-Nothing here knows about DearPyGui, HTTP or sockets.
+Nothing here knows about HTTP or sockets.
 """
 
 from __future__ import annotations
@@ -179,7 +179,7 @@ def connect(
     engine.enable_node_layout()
     # Probe the bus now: every node already running answers with a Pong that
     # carries its live MAC, so the map shows MACs and online status at once
-    # instead of after the next heartbeat. The DearPyGui app does the same.
+    # instead of after the next heartbeat.
     engine._broadcast(CanCmd.Ping)
     return {"interface": interface.strip(), "num_nodes": int(num_nodes)}
 

@@ -1,7 +1,7 @@
 """
 The base-station engine must work with no GUI at all.
 
-Everything here runs without dearpygui, so these tests run in CI. They cover
+These tests cover
 the seam between the engine and its front-ends: the entry points a front-end
 calls, and the hooks it overrides to see what changed.
 """
@@ -103,32 +103,6 @@ def engine():
     e._registry = NodeRegistry(2)
     e._log = LogManager(auto_save=False)
     return e
-
-
-# ---------------------------------------------------------------------------
-# No GUI toolkit anywhere
-# ---------------------------------------------------------------------------
-
-def test_engine_imports_without_dearpygui() -> None:
-    """A headless host must be able to import the engine on a machine with no dearpygui."""
-    code = (
-        "import sys\n"
-        "sys.modules['dearpygui'] = None\n"
-        "sys.modules['dearpygui.dearpygui'] = None\n"
-        "import base_station.engine as engine\n"
-        "assert 'base_station.app' not in sys.modules\n"
-        "engine.BaseStationEngine\n"
-    )
-    result = subprocess.run(
-        [sys.executable, "-c", code], cwd=DEV_GUI_DIR, capture_output=True, text=True,
-    )
-    assert result.returncode == 0, result.stderr
-
-
-def test_engine_source_does_not_mention_the_gui_toolkit() -> None:
-    source = (DEV_GUI_DIR / "base_station" / "engine.py").read_text(encoding="utf-8")
-    assert "dearpygui" not in source
-    assert "dpg." not in source
 
 
 # ---------------------------------------------------------------------------

@@ -67,7 +67,7 @@ def can_event_row(
     """
     A CAN EVENT row for the given node/event, raw_data = event byte + extra.
 
-    Mirrors app.py's Fault special-case (app.py:1448-1451): event_name
+    Mirrors the engine's Fault special-case: event_name
     becomes "Fault: <ServiceStatus name>" rather than plain "Fault", since
     that's what a real log actually contains.
     """

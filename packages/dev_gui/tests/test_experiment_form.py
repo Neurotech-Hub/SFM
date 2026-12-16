@@ -1,6 +1,5 @@
 """
-Form values -> (params, nodes). The rules are the ones the DearPyGui app applies
-to its widgets; these tests pin them without any widgets.
+Form values -> (params, nodes). These tests pin the form rules without any widgets.
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ def _def(*params: ExperimentParam) -> ExperimentDef:
 
 def test_every_builtin_experiment_builds_from_its_defaults() -> None:
     # Two nodes: two_armed_bandit needs exactly two arms, and the default form
-    # ticks every node (the DearPyGui form behaves the same way).
+    # ticks every node (the form behaves the same way).
     for name, exp_def in DEFS.items():
         params, nodes = collect(exp_def, {}, [1, 2])
         assert nodes, f"{name}: default form should enable at least one node"

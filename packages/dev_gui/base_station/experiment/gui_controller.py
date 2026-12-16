@@ -1,5 +1,5 @@
 """
-gui_controller.py — Hosts ExperimentRunner inside the DearPyGui app.
+gui_controller.py — Hosts ExperimentRunner inside the engine.
 
 The GUI owns CAN polling and BNC edge callbacks. This controller builds an
 experiment from a JSON schema + params, steps it with already-drained CAN

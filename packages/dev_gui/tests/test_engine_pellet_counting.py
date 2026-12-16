@@ -25,31 +25,25 @@ def _msg(arb_id: int, data: bytes):
 
 
 def _make_app(num_nodes: int = 2):
-    from base_station.app import SFMApp
+    from base_station.engine import BaseStationEngine
     from base_station.log_manager import LogManager
     from base_station.node_registry import NodeRegistry
 
-    app = SFMApp(
+    app = BaseStationEngine(
         argparse.Namespace(
             interface="can0", bitrate=250000, nodes=num_nodes, log_dir="~/sfm_logs"
         )
     )
     app._registry = NodeRegistry(num_nodes)
     app._log = LogManager(auto_save=False)
-    # Reads a dpg input widget; without a GUI context dearpygui hard-crashes
-    # the interpreter rather than raising. Nothing here depends on it.
+    # Nothing here depends on the heartbeat-config push, and there is no CAN bus.
     app._ensure_node_heartbeat_config = lambda node_id: None
     return app
 
 
 @pytest.fixture
 def app():
-    try:
-        return _make_app()
-    except ModuleNotFoundError as exc:
-        if "dearpygui" in str(exc).lower():
-            pytest.skip("dearpygui not installed")
-        raise
+    return _make_app()
 
 
 def _feed(app, node: int, event: CanEvent, extra: bytes) -> None:
@@ -168,7 +162,7 @@ def test_nodes_do_not_share_a_counter(app) -> None:
 
 
 def _begin_run(app, nodes, baseline=None) -> SimpleNamespace:
-    """What _on_experiment_start does for the counters, minus the dpg form."""
+    """What starting a run does for the counters."""
     app._pellets.reset(baseline)
     app._exp = SimpleNamespace(is_running=True)
     app._pellet_run_nodes = list(nodes)

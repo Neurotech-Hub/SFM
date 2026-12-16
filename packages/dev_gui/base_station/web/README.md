@@ -27,11 +27,8 @@ python -m base_station.service      # the engine (owns CAN and the BNC lines)
 python -m base_station.gateway      # this page, on 127.0.0.1:8080
 ```
 
-The old DearPyGui app and the engine can't run together; they share a lock.
-
 ## Tests
 
 `tests/test_ui_browser.py` drives the page in headless Chromium against a real
 engine with a fake CAN bus (`tests/ui_rig.py`, `tests/browser.py`). It skips
-when there is no Chromium. The checklist of old controls is in
-`docs/RIG_MAP_CHECKLIST.md`.
+when there is no Chromium.

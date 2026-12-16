@@ -1,0 +1,40 @@
+##### A rt=0 gc=default busy=4 fps=0
+conditions: realtime=0, gc=default, busy_processes=4, can_traffic_fps=0, switch_interval_us=None, sender_rt=60, engine says: {'realtime': {'requested': 0, 'threads': {}}, 'gc': 'default'}
+frame_sent_to_edge_us        n=1000  min=    215.3  p50=    275.3  p95=    874.9  p99=   1984.9  max=   6456.6  (us)
+observed_width_us            n=1000  min=  10013.0  p50=  10039.0  p95=  10223.0  p99=  10873.0  max=  21037.0  (us)
+engine_request_to_rise_us    n=1000  min=     47.3  p50=     74.4  p95=    441.4  p99=   1075.1  max=   3520.2  (us)
+frame_sent_to_edge_us: slower than 0.25 ms: 791, 0.5 ms: 141, 1 ms: 37, 2 ms: 10, 5 ms: 1  (of 1000)
+  slowest: #155 = 6.46 ms, #5 = 4.52 ms, #141 = 2.81 ms, #927 = 2.79 ms, #113 = 2.36 ms
+  NOT    frame_sent_to_edge_us: p99 1985 us, max 6457 us, target 1000 us -> NOT met
+  met    csv_ms_diff_us: p99 0 us, max 2000 us, target 1000 us -> met
+  met    logged_minus_edge_us: p99 58 us, max 1447 us, target 1000 us -> met
+##### B rt=50 gc=freeze busy=4 fps=0
+conditions: realtime=50, gc=freeze, busy_processes=4, can_traffic_fps=0, switch_interval_us=None, sender_rt=60, engine says: {'realtime': {'requested': 50, 'threads': {'engine threads': 'FIFO 40', 'can-rx': 'FIFO 50', 'bnc-edge': 'FIFO 50', 'bnc-pulse': 'FIFO 50'}}, 'gc': 'freeze'}
+frame_sent_to_edge_us        n=1000  min=    205.0  p50=    239.1  p95=    457.2  p99=    485.3  max=    580.7  (us)
+observed_width_us            n=1000  min=  10011.0  p50=  10038.0  p95=  10081.0  p99=  10406.0  max=  10501.0  (us)
+engine_request_to_rise_us    n=1000  min=     44.3  p50=     57.7  p95=    108.7  p99=    471.2  max=    583.2  (us)
+frame_sent_to_edge_us: slower than 0.25 ms: 341, 0.5 ms: 7, 1 ms: 0, 2 ms: 0, 5 ms: 0  (of 1000)
+  slowest: #0 = 0.58 ms, #914 = 0.56 ms, #285 = 0.54 ms, #902 = 0.53 ms, #619 = 0.52 ms
+  met    frame_sent_to_edge_us: p99 485 us, max 581 us, target 1000 us -> met
+  met    csv_ms_diff_us: p99 0 us, max 1000 us, target 1000 us -> met
+  met    logged_minus_edge_us: p99 158 us, max 200 us, target 1000 us -> met
+##### C rt=50 gc=freeze busy=4 fps=100
+conditions: realtime=50, gc=freeze, busy_processes=4, can_traffic_fps=100, switch_interval_us=None, sender_rt=60, engine says: {'realtime': {'requested': 50, 'threads': {'engine threads': 'FIFO 40', 'can-rx': 'FIFO 50', 'bnc-edge': 'FIFO 50', 'bnc-pulse': 'FIFO 50'}}, 'gc': 'freeze'}
+frame_sent_to_edge_us        n=1000  min=    144.5  p50=    196.5  p95=    447.4  p99=    630.4  max=   1023.5  (us)
+observed_width_us            n=1000  min=  10019.0  p50=  10048.0  p95=  10095.0  p99=  10456.0  max=  15955.0  (us)
+engine_request_to_rise_us    n=1000  min=     36.9  p50=     59.8  p95=    119.0  p99=    452.8  max=    800.0  (us)
+frame_sent_to_edge_us: slower than 0.25 ms: 315, 0.5 ms: 21, 1 ms: 1, 2 ms: 0, 5 ms: 0  (of 1000)
+  slowest: #55 = 1.02 ms, #56 = 0.96 ms, #945 = 0.84 ms, #605 = 0.81 ms, #424 = 0.78 ms
+  met    frame_sent_to_edge_us: p99 630 us, max 1024 us, target 1000 us -> met
+  met    csv_ms_diff_us: p99 0 us, max 0 us, target 1000 us -> met
+  met    logged_minus_edge_us: p99 171 us, max 356 us, target 1000 us -> met
+##### D rt=50 gc=freeze busy=4 fps=300
+conditions: realtime=50, gc=freeze, busy_processes=4, can_traffic_fps=300, switch_interval_us=None, sender_rt=60, engine says: {'realtime': {'requested': 50, 'threads': {'engine threads': 'FIFO 40', 'can-rx': 'FIFO 50', 'bnc-edge': 'FIFO 50', 'bnc-pulse': 'FIFO 50'}}, 'gc': 'freeze'}
+frame_sent_to_edge_us        n=1000  min=    140.7  p50=    167.5  p95=    427.0  p99=    733.4  max=   1911.7  (us)
+observed_width_us            n=1000  min=  10025.0  p50=  10049.0  p95=  10189.0  p99=  10642.0  max=  10866.0  (us)
+engine_request_to_rise_us    n=1000  min=     39.5  p50=     58.4  p95=    120.4  p99=    619.0  max=    881.5  (us)
+frame_sent_to_edge_us: slower than 0.25 ms: 265, 0.5 ms: 27, 1 ms: 4, 2 ms: 0, 5 ms: 0  (of 1000)
+  slowest: #316 = 1.91 ms, #603 = 1.87 ms, #989 = 1.45 ms, #116 = 1.00 ms, #153 = 0.99 ms
+  met    frame_sent_to_edge_us: p99 733 us, max 1912 us, target 1000 us -> met
+  met    csv_ms_diff_us: p99 0 us, max 0 us, target 1000 us -> met
+  met    logged_minus_edge_us: p99 239 us, max 396 us, target 1000 us -> met

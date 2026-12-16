@@ -74,7 +74,7 @@ def clean_form(
     enabled: object, server: object, topic: object, station_name: object, faults: object,
 ) -> "tuple[Optional[Dict[str, object]], str]":
     """
-    Check Notifications form values the way the DearPyGui window does.
+    Check Notifications form values.
 
     Returns ``(values, "")`` ready to put on a ``NotifySettings``, or ``(None, message)`` with a
     message for the operator. An empty topic is allowed: it means nothing is sent.

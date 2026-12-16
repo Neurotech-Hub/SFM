@@ -219,7 +219,7 @@ class ExperimentRunner:
     """
     Owns the tick loop: poll CAN → normalize → dispatch → timers → start/end.
 
-    Call ``step(now)`` each frame when hosted by the DearPyGui app.
+    Call ``step(now)`` each tick when hosted by the engine.
     Tests call ``inject()`` / ``step()`` with no CAN bound.
     """
 

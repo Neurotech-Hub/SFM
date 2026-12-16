@@ -1,13 +1,11 @@
 # SFM Developer GUI
 
-Python desktop application (DearPyGui) for the **Spatial Foraging Module (SFM)** —
+Web interface (the *Rig Map*) and engine for the **Spatial Foraging Module (SFM)** —
 a base station plus multiple **SFM** nodes on a Raspberry Pi 5. They share one
 **CAN** bus (Controller Area Network): the communication wire all nodes are
 connected to. A **CAN event** is a frame a node posted on that bus (Loaded,
 Pellet Taken, Fault, sensor edge, …), as opposed to an experiment-engine
 (`EXP`) row the GUI invented.
-
-![SFM Developer GUI](docs/GUI.png)
 
 ## Requirements
 
@@ -17,7 +15,7 @@ Pellet Taken, Fault, sensor edge, …), as opposed to an experiment-engine
 
 ## First-time hardware bring-up
 
-Before running the GUI against real hardware, configure the CAN
+Before running the base station against real hardware, configure the CAN
 controller device tree overlay and bring up `can0`. This only needs to be
 done once per Pi:
 
@@ -39,12 +37,27 @@ pip install -r requirements.txt --break-system-packages
 
 ## Run
 
+The base station is two processes: the **engine** (owns the CAN bus and the BNC
+lines) and the **gateway** (serves the web page). Install them as user services,
+then open the page:
+
+```bash
+cd packages/dev_gui/deploy
+./install-gui.sh                 # writes the two units for your user (no sudo)
+systemctl --user start sfm-engine sfm-gateway
+# open http://127.0.0.1:8080/
+```
+
+See [deploy/README.md](deploy/README.md) for start-at-boot, kiosk mode, real-time
+priority and what happens when something stops. To run them by hand instead:
+
 ```bash
 cd packages/dev_gui
+python -m base_station.service       # the engine
+python -m base_station.gateway       # the page, on 127.0.0.1:8080
+```
 
-# Real hardware (can0) — GUI:
-python run.py
-
+```bash
 # Behavior report from session CSVs (interactive session picker):
 python run_report.py
 
@@ -56,8 +69,11 @@ sudo ip link set up vcan0
 # Terminal 1 — simulate 3 nodes:
 python node_simulator.py --interface vcan0 --nodes 3
 
-# Terminal 2 — start GUI:
-python run.py --interface vcan0 --nodes 3
+# Terminal 2 — the engine on the same bus:
+python -m base_station.service --interface vcan0 --nodes 3
+
+# Terminal 3 — the page:
+python -m base_station.gateway
 ```
 
 For `run_report.py` options (list sessions, combine cohorts, date filters, designs,
@@ -66,18 +82,19 @@ and more), see [Behavior reports](#behavior-reports-session-csv--printable-html)
 Timings and parameter defaults used by the GUI, experiments, and reports:
 [docs/BASE_STATION_HARDCODED_VALUES.md](docs/BASE_STATION_HARDCODED_VALUES.md).
 
-## CLI options
+## Engine options
 
 ```
-python run.py --help
+python -m base_station.service --help
 
   --interface, -i  SocketCAN interface name  (default: can0)
   --bitrate,   -b  CAN bitrate in bps        (default: 250000)
   --nodes,     -n  Number of expected nodes  (default: 2)
-  --log-dir        Directory for CSV logs    (default: ~/sfm_logs)
+  --log-dir        Directory for CSV logs    (default: external drive if mounted, else ~/sfm_logs)
 ```
 
-All CLI arguments pre-fill the setup screen; you can still edit them before clicking **Start Session**.
+These pre-fill the Connect step; you can still change them there before connecting.
+The gateway takes `--port` (default 8080). Run either with `--help` for the rest.
 
 ## Node simulator options
 
@@ -131,8 +148,9 @@ while it runs.
 # Terminal 1 — fake nodes (Linux / Pi; needs vcan0 — see above)
 python node_simulator.py --interface vcan0 --nodes 3 --skip-discovery
 
-# Terminal 2 — GUI on the same bus
-python run.py --interface vcan0 --nodes 3
+# Terminal 2 — the engine on the same bus, then the page (Terminal 3)
+python -m base_station.service --interface vcan0 --nodes 3
+python -m base_station.gateway
 ```
 
 On the Experiment panel: choose **Free Feeding**, set Advance / duration
@@ -412,9 +430,8 @@ A repeat of the same fault on the same node inside 60 seconds is not sent again.
 
 ```
 packages/dev_gui/
-├── requirements.txt           # dearpygui, python-can, RPi.GPIO, gpiod,
+├── requirements.txt           # python-can, RPi.GPIO, gpiod, aiohttp,
 │                               # and -e ../sfm-analysis
-├── run.py                    # GUI entry point
 ├── run_report.py             # Thin wrapper around sfm_analysis.cli.report
 │                              # (see packages/sfm-analysis/ below)
 ├── node_simulator.py         # Fake SFM nodes for vcan0 testing
@@ -424,7 +441,7 @@ packages/dev_gui/
 │   ├── probability_delivery.json
 │   └── two_armed_bandit.json
 ├── examples/templates/       # Copy-from custom templates (not auto-loaded)
-├── docs/                     # GUI screenshot + base-station tunables
+├── docs/                     # Base-station tunables
 ├── deploy/                   # One-time Pi setup: MCP2515 device tree overlay,
 │                              # systemd-networkd unit — see deploy/README.md
 ├── tests/
@@ -440,10 +457,14 @@ packages/dev_gui/
     ├── node_registry.py      # Per-node live state (session)
     ├── notifier.py           # ntfy phone alerts for node faults (~/.sfm/notify.json)
     ├── log_manager.py        # Ring buffer + CSV auto-save (schema from sfm_analysis.logs)
-    ├── storage.py            # Writer-side log-dir resolution (no dearpygui import)
+    ├── storage.py            # Writer-side log-dir resolution (no engine import)
     ├── engine.py             # Everything that must keep running: CAN, logging, discovery,
-    │                         #   BNC, pellets, experiment host (no GUI import, tick()-driven)
-    ├── app.py                # DearPyGui screens + render loop; calls engine.tick()
+    │                         #   BNC, pellets, experiment host (tick()-driven)
+    ├── host.py               # Runs the engine's tick loop on its own thread
+    ├── service.py            # Engine process: NDJSON over a Unix socket
+    ├── gateway.py            # aiohttp: serves the page, WebSocket state, POST commands
+    ├── commands.py           # The commands the page can send
+    ├── web/                  # The Rig Map page (plain ES modules + SVG + CSS)
     └── experiment/           # Event-driven task engine (hosted by the engine)
         ├── README.md         # How to author a custom template
         ├── events.py         # EventKind + CAN → NodeEvent normalizer
@@ -452,7 +473,7 @@ packages/dev_gui/
         ├── runner.py         # Experiment API + tick loop
         ├── schema.py         # JSON → build() (resolve_builder, no registry)
         ├── kit.py            # Shared template boilerplate
-        ├── gui_controller.py # GUI host for the runner
+        ├── gui_controller.py # Engine-side host for the runner
         └── templates/        # Built-in build() factories (one module per JSON)
             ├── free_feeding.py
             ├── fixed_and_random.py

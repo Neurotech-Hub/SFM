@@ -137,9 +137,7 @@ added to the desktop unless you ask:
 | `--uninstall` | stop, disable and remove what this script installed. Logs and `~/.sfm` are not touched |
 | `--dry-run` | show what would happen, change nothing |
 
-**The old GUI and the engine cannot run together.** They share the CAN bus and the
-BNC lines, and the second one to start refuses and says who has them. To use the
-old DearPyGui app: `systemctl --user stop sfm-engine`, then `python run.py`.
+Only one engine can own the CAN bus and the BNC lines. A second one refuses to start and says who has them.
 
 ### Real-time priority for BNC timing (optional)
 
@@ -192,11 +190,10 @@ python -m bench.load_monitor --group engine=unit:sfm-engine --group gateway=unit
     --group browser=match:--user-data-dir=$HOME/.config/sfm-kiosk --interval 30 --duration 0 --out soak.csv
 ```
 
-## Run the old GUI
+## Run the GUI
 
-Once `can0` is up, the SFM Developer GUI works exactly as documented in
-[packages/dev_gui/README.md](../README.md) — no additional configuration is
-needed; `CanManager` opens `can0` directly via SocketCAN.
+Once `can0` is up, install and start the engine and the gateway as described above.
+No additional configuration is needed; `CanManager` opens `can0` directly via SocketCAN.
 
 ## Interactive hardware validation
 

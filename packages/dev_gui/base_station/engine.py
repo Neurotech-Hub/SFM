@@ -4,7 +4,7 @@ engine.py — the SFM base-station engine, with no GUI in it.
 Everything that has to keep running while an experiment runs lives here:
 draining the CAN bus, classifying and logging frames, discovery, heartbeat
 policy, pellet accounting, BNC input and output, and hosting the experiment
-runner. ``SFMApp`` (app.py) is one front-end on top of it. A front-end drives
+runner. The service (service.py) is the front-end's host on top of it. A front-end drives
 the engine by calling ``tick()`` regularly and by calling the public methods
 below; it observes the engine by overriding the ``_refresh_*`` and ``_ui_*``
 hooks, which do nothing here.
@@ -134,71 +134,6 @@ BNC_IN_ACTIONS = [
 
 
 # ---------------------------------------------------------------------------
-# Base-station-side dispense scheduler
-# ---------------------------------------------------------------------------
-# "SetConfig" on a node tile configures a base-station-driven dispense
-# schedule for that node — either a fixed interval, or "chained" to fire a
-# set delay after another node dispenses. This does NOT touch the node's
-# NVS/firmware config; it purely drives CanCmd.Dispense from the GUI.
-
-@dataclass
-class ScheduleConfig:
-    mode: str = "off"                  # "off", "interval", "chained"
-    interval_minutes: float = 10.0
-    chained_node_id: int = 1
-    chained_delay_minutes: float = 5.0
-    next_fire_time: Optional[float] = None   # absolute time.time(), "interval" mode
-    armed_fire_time: Optional[float] = None  # absolute time.time(), "chained" mode
-
-    @property
-    def summary(self) -> str:
-        if self.mode == "interval":
-            return f"Every {self.interval_minutes:g} min"
-        if self.mode == "chained":
-            return f"{self.chained_delay_minutes:g} min after Node {self.chained_node_id}"
-        return "Off"
-
-    @property
-    def due_time(self) -> Optional[float]:
-        """Absolute deadline for the next dispense, if one is pending."""
-        if self.mode == "interval":
-            return self.next_fire_time
-        if self.mode == "chained":
-            return self.armed_fire_time
-        return None
-
-    def countdown_str(self, now: Optional[float] = None) -> str:
-        """
-        Human-readable remaining time until the next dispense.
-
-        Returns "" when Off, "waiting" when chained but not yet armed,
-        otherwise "Xm YYs" (or "Xh Xm YYs" for longer intervals).
-        """
-        if self.mode == "off":
-            return ""
-        due = self.due_time
-        if due is None:
-            return "waiting" if self.mode == "chained" else ""
-        remaining = max(0.0, due - (now if now is not None else time.time()))
-        # Ceil so the display only hits 0m 00s when the schedule is truly due.
-        total_s = int(remaining + 0.999) if remaining > 0 else 0
-        hours, rem = divmod(total_s, 3600)
-        minutes, seconds = divmod(rem, 60)
-        if hours:
-            return f"{hours}h {minutes}m {seconds:02d}s"
-        return f"{minutes}m {seconds:02d}s"
-
-    def display_line(self, now: Optional[float] = None) -> str:
-        """Full schedule label for the node tile, including live countdown."""
-        if self.mode == "off":
-            return "Schedule: Off"
-        countdown = self.countdown_str(now)
-        if not countdown:
-            return f"Schedule: {self.summary}"
-        return f"Schedule: {self.summary} · {countdown}"
-
-
-# ---------------------------------------------------------------------------
 # Engine
 # ---------------------------------------------------------------------------
 
@@ -294,9 +229,6 @@ class BaseStationEngine:
         # Throttle for MAC-resolution Pings (node_id -> last-sent time.time()).
         self._mac_ping_sent: Dict[int, float] = {}
 
-        # Base-station-side dispense scheduler (per node_id)
-        self._schedules: Dict[int, ScheduleConfig] = {}
-
         # Experiment templates (JSON schema → Python templates)
         self._exp_defs = load_experiment_defs(DEFAULT_EXPERIMENTS_DIR)
         self._exp = ExperimentController()
@@ -337,9 +269,6 @@ class BaseStationEngine:
 
     def _refresh_all_tiles(self) -> None:
         """Every node's state may have changed."""
-
-    def _refresh_schedule_text(self, node_id: int, now: Optional[float] = None) -> None:
-        """A node's dispense schedule changed."""
 
     def _refresh_bnc_dots(self) -> None:
         """Called every tick, after BNC edges were handled."""
@@ -532,7 +461,7 @@ class BaseStationEngine:
 
         Order matters and is the order the GUI has always used: drain CAN,
         drain BNC, step the experiment, tick discovery, sweep for stale nodes,
-        run the dispense schedulers, then tell the front-end the log changed.
+        then tell the front-end the log changed.
         """
         if self._can is None:
             return
@@ -582,8 +511,6 @@ class BaseStationEngine:
                 self._guard("staleness", self._registry.check_staleness)
             self._guard("tile display", self._refresh_all_tiles)
 
-        # 3b. Base-station dispense scheduler (interval + chained modes)
-        self._guard("schedulers", self._tick_schedulers, now)
         self._guard("periodic out", self._tick_periodic, time.monotonic())
         self._guard("lux", self._tick_lux, time.monotonic())
 
@@ -1574,8 +1501,7 @@ class BaseStationEngine:
             ))
 
     # ------------------------------------------------------------------
-    # Frame dispatch, commands, discovery, heartbeat policy, pellets,
-    # schedulers. Moved here from app.py without changes.
+    # Frame dispatch, commands, discovery, heartbeat policy, pellets.
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -1918,8 +1844,6 @@ class BaseStationEngine:
                     self._refresh_tile(node_id)
                     if not skip_log:
                         self._maybe_fire_bnc_out(entry_name)
-                    if ev.event in (CanEvent.Loaded, CanEvent.NoFeedPresented):
-                        self._arm_chained_schedules(node_id)
 
         elif ftype == "DISCOVERY":
             node_id = 0
@@ -2352,36 +2276,6 @@ class BaseStationEngine:
                 raw_data=bytes([cmd.value]) + payload,
                 details=self._command_details(cmd, payload, ok),
             ))
-
-    def _arm_chained_schedules(self, source_node_id: int) -> None:
-        """
-        Called when `source_node_id` fires a Loaded event. Any node
-        whose schedule is chained to this node gets its one-shot dispense
-        timer (re-)armed for `chained_delay_minutes` from now.
-        """
-        now = time.time()
-        for node_id, cfg in self._schedules.items():
-            if cfg.mode == "chained" and cfg.chained_node_id == source_node_id:
-                cfg.armed_fire_time = now + cfg.chained_delay_minutes * 60.0
-                self._refresh_schedule_text(node_id, now)
-
-    def _tick_schedulers(self, now: float) -> None:
-        """
-        Fire Dispense commands for nodes whose schedule is due, and refresh
-        the live countdown label on every frame so the tile shows a ticking
-        "Xm YYs" clock until the next dispense.
-        """
-        for node_id, cfg in self._schedules.items():
-            if cfg.mode == "interval" and cfg.next_fire_time is not None:
-                if now >= cfg.next_fire_time:
-                    self._send_cmd(node_id, CanCmd.Dispense)
-                    cfg.next_fire_time = now + cfg.interval_minutes * 60.0
-            elif cfg.mode == "chained" and cfg.armed_fire_time is not None:
-                if now >= cfg.armed_fire_time:
-                    self._send_cmd(node_id, CanCmd.Dispense)
-                    cfg.armed_fire_time = None
-            if cfg.mode != "off":
-                self._refresh_schedule_text(node_id, now)
 
     def _dispatch_bnc_action(self, action: str) -> None:
         """Dispatch curated BNC IN actions (commands + experiment control)."""

@@ -27,9 +27,13 @@ SFM/
 ## Launch the GUI
 
 ```
-cd Project/SFM/packages/dev_gui
-python run.py
+cd Project/SFM/packages/dev_gui/deploy
+./install-gui.sh
+systemctl --user start sfm-engine sfm-gateway
+# then open http://127.0.0.1:8080/
 ```
+
+See [packages/dev_gui/deploy/README.md](packages/dev_gui/deploy/README.md) for start-at-boot, kiosk mode and running without systemd.
 
 ## Generate a behavior report
 

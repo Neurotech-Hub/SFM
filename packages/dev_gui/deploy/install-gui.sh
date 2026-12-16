@@ -10,8 +10,6 @@
 #   ./install-gui.sh --uninstall          stop, disable and remove everything this script installed
 #   ./install-gui.sh --dry-run            show what would happen, change nothing
 #
-# The DearPyGui app and the engine cannot run together (they share the CAN bus and
-# the BNC lines). Stop the engine (systemctl --user stop sfm-engine) before run.py.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
